@@ -69,20 +69,17 @@ type menuBar struct {
 	app      fyne.App
 	cfg      *config.Config
 	icon     *macos.StatusItem
-	clip     *clipui.Clipboard
 	awake    *awake.Session
 	bar      *barui.Bar
 	settings *settingsui.Window
+	popover  *macos.Popover
+	shown    dashboardViews
 }
 
 func (m *menuBar) refresh() {
-	m.icon.SetMenu([]macos.MenuItem{
-		{Title: "클립보드 기록", OnClick: m.clip.Open},
-		{Title: "잠자기 방지", Checked: m.awake != nil, OnClick: m.toggleAwake},
-		{Separator: true},
-		{Title: "설정…", Key: ",", OnClick: func() { m.settings.Open("") }},
-		{Title: "UnifiedMac 종료", Key: "q", OnClick: m.app.Quit},
-	})
+	if m.popover.Shown() {
+		m.shown.update(m.awake)
+	}
 }
 
 func (m *menuBar) toggleAwake() {
@@ -113,7 +110,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("clipboard: %v", err)
 	}
-	m := &menuBar{app: a, cfg: &cfg, clip: clip, bar: newBar(a, &cfg), settings: &settingsui.Window{}}
+	m := &menuBar{app: a, cfg: &cfg, bar: newBar(a, &cfg), settings: &settingsui.Window{}}
 	m.settings.Add(m.generalPane(), clip.Pane(m.settings, func(s clipboard.Settings) {
 		cfg.Clipboard = s
 		saveConfig(cfg)
@@ -123,7 +120,8 @@ func main() {
 		macos.SetAccessory()
 		m.icon = macos.NewStatusItem("UnifiedMac")
 		m.icon.SetSymbol("square.grid.2x2", "UnifiedMac")
-		m.refresh()
+		m.popover = macos.NewPopover()
+		m.icon.SetAction(func(bool) { m.toggleDashboard() })
 		if err := keymap.Apply(cfg.Keyboards); err != nil {
 			log.Print(err)
 		}
