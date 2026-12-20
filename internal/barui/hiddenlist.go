@@ -112,7 +112,7 @@ func (b *Bar) openList() {
 	}
 	rows = append(rows, macos.MenuItem{Separator: true})
 	if !canPress {
-		rows = append(rows, macos.MenuItem{Title: "손쉬운 사용 허용… (숨긴 채로 열기)", Symbol: "hand.raised", OnClick: func() { macos.AccessibilityAllowed(true) }})
+		rows = append(rows, macos.MenuItem{Title: "제어 권한 허용… (숨긴 채로 열기)", Symbol: "hand.raised", OnClick: macos.AskAccessibility})
 	}
 	rows = append(rows,
 		macos.MenuItem{Title: "숨긴 항목 보이기", OnClick: func() { b.sections.Show(menubar.ShowingHidden) }},

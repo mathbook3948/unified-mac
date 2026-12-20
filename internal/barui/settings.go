@@ -186,7 +186,7 @@ func (s *pages) showing(p *macos.Page) macos.View {
 		p.Space(12),
 		p.Label("문제 해결", macos.TextHeadline),
 		p.Group(p.Row("메뉴 막대 다시 불러오기", p.Button("새로고침", false, func() { later(s.bar.refreshAgent) }))),
-		p.Label("숨긴 항목이 그대로 보이거나 새로 연 앱이 메뉴 막대 항목에 없으면 눌러요. 메뉴 막대가 한 번 깜빡여요. 손쉬운 사용을 허용해 두면, 숨겼는데도 남아 있는 항목을 찾아 30초에 한 번까지 알아서 해요.", macos.TextFootnote),
+		p.Label("숨긴 항목이 그대로 보이거나 새로 연 앱이 메뉴 막대 항목에 없으면 눌러요. 메뉴 막대가 한 번 깜빡여요. 일반에서 "+macos.ControlPermission+"를 허용해 두면, 숨겼는데도 남아 있는 항목을 찾아 30초에 한 번까지 알아서 해요.", macos.TextFootnote),
 	)...)
 }
 
@@ -253,5 +253,5 @@ func itemsNote() string {
 	if canCapture() {
 		return "숨긴 항목은 마지막으로 보였을 때 모양으로 그려요. 한 번도 보이지 않은 앱은 앱 아이콘으로 그려요."
 	}
-	return "일반에서 손쉬운 사용과 화면 기록을 허용하면 앱 아이콘 대신 메뉴 막대에 보이는 모양 그대로 그려요."
+	return "일반에서 " + macos.ControlPermission + "와 화면 기록을 허용하면 앱 아이콘 대신 메뉴 막대에 보이는 모양 그대로 그려요."
 }
