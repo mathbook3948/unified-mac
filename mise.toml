@@ -1,0 +1,16 @@
+[tools]
+go = "1.27.5"
+ast-grep = "0.51.3"
+
+[hooks]
+postinstall = "git config core.hooksPath .githooks"
+
+[tasks.quick]
+description = "The local check: format, vet, test, and guard checks"
+run = [
+  "test -z \"$(gofmt -l .)\"",
+  "go vet ./...",
+  "go test ./...",
+  "ast-grep scan --no-ignore hidden",
+  "ast-grep test --skip-snapshot-tests",
+]

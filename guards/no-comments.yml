@@ -1,0 +1,46 @@
+id: no-comments
+language: go
+severity: error
+message: Comments are not allowed. Make the code say it through names, types, or structure.
+note: A doc comment on an exported declaration or the package clause is allowed. A comment about an external constraint needs `// ast-grep-ignore` on the line above it.
+files:
+  - "**/*.go"
+utils:
+  exported-declaration:
+    any:
+      - kind: package_clause
+      - kind: function_declaration
+        has:
+          field: name
+          regex: ^[A-Z]
+      - kind: method_declaration
+        has:
+          field: name
+          regex: ^[A-Z]
+      - any:
+          - kind: type_declaration
+          - kind: const_declaration
+          - kind: var_declaration
+        has:
+          stopBy: end
+          any:
+            - kind: type_spec
+            - kind: type_alias
+            - kind: const_spec
+            - kind: var_spec
+          has:
+            field: name
+            regex: ^[A-Z]
+rule:
+  kind: comment
+  not:
+    any:
+      - regex: ast-grep-ignore
+      - regex: "^//go:"
+      - all:
+          - regex: "^//"
+          - precedes:
+              stopBy:
+                not:
+                  kind: comment
+              matches: exported-declaration

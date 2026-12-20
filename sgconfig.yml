@@ -1,0 +1,4 @@
+ruleDirs:
+  - guards
+testConfigs:
+  - testDir: guard-tests

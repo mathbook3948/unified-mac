@@ -1,0 +1,38 @@
+id: no-comments
+valid:
+  - |
+    // Package battery keeps the charge under a limit.
+    package battery
+  - |
+    // Limit is the highest charge, in percent.
+    // The helper stops charging above it.
+    type Limit int
+  - |
+    // Start keeps the Mac awake until Stop.
+    func Start() {}
+  - |
+    // Set writes the limit.
+    func (l *Limit) Set(v int) {}
+  - |
+    // DefaultLimit is the limit before the owner picks one.
+    const DefaultLimit = 80
+  - |
+    //go:embed icon.png
+    var icon []byte
+invalid:
+  - |
+    func f() {
+      // start the loop
+      g()
+    }
+  - |
+    // start keeps the Mac awake.
+    func start() {}
+  - |
+    // limit is the highest charge.
+    type limit int
+  - |
+    x := 1 // the count
+  - |
+    /* old code */
+    func F() {}
