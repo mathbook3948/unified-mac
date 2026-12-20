@@ -307,6 +307,13 @@ func (b *Bar) apps() ([]string, *menubar.AllowList) {
 // Apply hides exactly the apps and Apple items in hide. Without access to
 // the app list it hides only the Apple items, which need no access.
 func (b *Bar) Apply(hide []string) ([]string, error) {
+	if b.snaps.holding || b.captureBeforeHiding(hide) {
+		return nil, nil
+	}
+	return b.apply(hide)
+}
+
+func (b *Bar) apply(hide []string) ([]string, error) {
 	if !b.HasAccess() {
 		return b.system.Apply(hide)
 	}

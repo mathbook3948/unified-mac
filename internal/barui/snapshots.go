@@ -14,6 +14,7 @@ import (
 	"fyne.io/fyne/v2"
 
 	"github.com/mathbook3948/unified-mac/internal/macos"
+	"github.com/mathbook3948/unified-mac/internal/menubar"
 )
 
 const (
@@ -26,6 +27,7 @@ type snapshots struct {
 	images   map[string][]byte
 	captured time.Time
 	pending  *time.Timer
+	holding  bool
 }
 
 func (s *snapshots) path(id string) string {
@@ -87,6 +89,49 @@ func unmovedDuringCapture(pngs map[string][]byte, before, after map[string][]mac
 		}
 	}
 	return kept
+}
+
+func (b *Bar) captureBeforeHiding(hide []string) bool {
+	if !canCapture() {
+		return false
+	}
+	alreadyHidden := b.hider.Hidden()
+	var hiding []string
+	for _, id := range hide {
+		if !slices.Contains(alreadyHidden, id) && !menubar.IsSystem(id) {
+			hiding = append(hiding, id)
+		}
+	}
+	if len(hiding) == 0 {
+		return false
+	}
+	drawn, err := macos.DrawnMenuBarItems()
+	if err != nil {
+		return false
+	}
+	frames := map[string][]macos.Frame{}
+	for _, id := range hiding {
+		if fs, ok := drawn[id]; ok {
+			frames[id] = fs
+		}
+	}
+	if len(frames) == 0 {
+		return false
+	}
+	b.snaps.holding = true
+	macos.CaptureMenuBarItems(frames, func(pngs map[string][]byte, err error) {
+		after, ferr := macos.DrawnMenuBarItems()
+		fyne.Do(func() {
+			b.snaps.holding = false
+			if err == nil && ferr == nil {
+				b.snaps.put(unmovedDuringCapture(pngs, frames, after))
+			}
+			if _, err := b.apply(b.sections.Hiding()); err != nil {
+				log.Printf("menu bar: %v", err)
+			}
+		})
+	})
+	return true
 }
 
 func (b *Bar) captureItems() {
