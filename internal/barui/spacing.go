@@ -57,6 +57,21 @@ func (s *settingsWindow) runningMenuBarApps() (ids, names []string) {
 	return ids, names
 }
 
+func (s *settingsWindow) appNames(ids []string) []string {
+	names := make([]string, 0, len(ids))
+	rows := s.rows()
+	for _, id := range ids {
+		name := id
+		if id == controlCenter {
+			name = "제어 센터"
+		} else if i := slices.IndexFunc(rows, func(r appRow) bool { return r.id == id }); i >= 0 {
+			name = rows[i].name
+		}
+		names = append(names, name)
+	}
+	return names
+}
+
 func (s *settingsWindow) changeSpacing(offset int) {
 	later(func() {
 		ids, names := s.runningMenuBarApps()
@@ -64,7 +79,7 @@ func (s *settingsWindow) changeSpacing(offset int) {
 		if len(names) > 0 {
 			info += " " + strconv.Itoa(len(names)) + "개(" + strings.Join(names, ", ") + ")와"
 		}
-		info += " 제어 센터를 다시 시작해요. 저장하지 않은 작업이 있으면 먼저 저장하세요.\n\n나중에 적용하면 앱을 다음에 열 때 바뀌어요."
+		info += " 제어 센터를 다시 시작해요. 저장하지 않은 작업이 있는 앱은 저장할지 물어보고, 답하지 않으면 그대로 둬요.\n\n나중에 적용하면 앱을 다음에 열 때 바뀌어요."
 		answer := macos.Ask("메뉴 막대 간격을 “"+spacingLabel(offset)+"”으로 바꿀까요?", info, "다시 시작", "나중에 적용", "취소")
 		if answer == 2 || answer < 0 {
 			s.refresh()
@@ -76,15 +91,28 @@ func (s *settingsWindow) changeSpacing(offset int) {
 			return
 		}
 		if answer == 0 {
-			macos.RelaunchApps(append(ids, controlCenter), func(failed []string) {
-				if len(failed) > 0 {
-					log.Printf("menu bar spacing: could not reopen %v", failed)
-				}
-				fyne.Do(s.refresh)
+			macos.RelaunchApps(append(ids, controlCenter), []string{controlCenter}, func(r macos.Relaunched) {
+				fyne.Do(func() {
+					s.reportRelaunch(r)
+					s.refresh()
+				})
 			})
 		}
 		s.refresh()
 	})
+}
+
+func (s *settingsWindow) reportRelaunch(r macos.Relaunched) {
+	var info []string
+	if len(r.StillOpen) > 0 {
+		info = append(info, "종료되지 않은 앱이 있어요: "+strings.Join(s.appNames(r.StillOpen), ", ")+". 저장할지 묻는 창이 떠 있으면 답한 뒤 앱을 직접 종료하고 다시 열어 주세요.")
+	}
+	if len(r.NotReopened) > 0 {
+		info = append(info, "다시 열리지 않은 앱이 있어요: "+strings.Join(s.appNames(r.NotReopened), ", ")+".")
+	}
+	if len(info) > 0 {
+		macos.Ask("일부 앱에 새 간격이 아직 적용되지 않았어요", strings.Join(info, "\n\n"), "확인")
+	}
 }
 
 func (s *settingsWindow) appearance(p *macos.Page) macos.View {
