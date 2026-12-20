@@ -13,6 +13,7 @@ const (
 	minShownWindowSide      = 4.0
 	minShownWindowAlpha     = 0.05
 	windowServerProcessName = "Window Server"
+	statusWindowLevel       = 25
 )
 
 var windowListCopy func(option uint32, relativeTo uint32) id
@@ -35,35 +36,73 @@ const PopUpMenuLevel = 101
 // click opened a menu, popover or window.
 func OtherWindows() map[uint32]int {
 	windows := map[uint32]int{}
-	if loadWindowList() != nil {
-		return windows
-	}
 	withPool(func() {
-		list := windowListCopy(windowListOnScreen|windowListNoDesktop, 0)
-		if list == 0 {
-			return
-		}
-		defer list.Send(sel("release"))
 		self := objc.Send[int](class("NSProcessInfo").Send(sel("processInfo")), sel("processIdentifier"))
-		num := func(w id, key string) id { return w.Send(sel("objectForKey:"), nsString(key)) }
-		for i := range objc.Send[uint](list, sel("count")) {
-			w := list.Send(sel("objectAtIndex:"), i)
-			if objc.Send[int](num(w, "kCGWindowOwnerPID"), sel("intValue")) == self {
-				continue
+		eachWindow(func(w shownWindow) bool {
+			if w.pid != self && w.owner != windowServerProcessName && w.alpha >= minShownWindowAlpha &&
+				w.bounds.W >= minShownWindowSide && w.bounds.H >= minShownWindowSide {
+				windows[w.number] = w.level
 			}
-			if goString(num(w, "kCGWindowOwnerName")) == windowServerProcessName {
-				continue
-			}
-			if a := num(w, "kCGWindowAlpha"); a != 0 && objc.Send[float64](a, sel("doubleValue")) < minShownWindowAlpha {
-				continue
-			}
-			b := num(w, "kCGWindowBounds")
-			if objc.Send[float64](b.Send(sel("objectForKey:"), nsString("Width")), sel("doubleValue")) < minShownWindowSide ||
-				objc.Send[float64](b.Send(sel("objectForKey:"), nsString("Height")), sel("doubleValue")) < minShownWindowSide {
-				continue
-			}
-			windows[objc.Send[uint32](num(w, "kCGWindowNumber"), sel("unsignedIntValue"))] = objc.Send[int](num(w, "kCGWindowLayer"), sel("intValue"))
-		}
+			return true
+		})
 	})
 	return windows
+}
+
+// MouseOnMenuBarItem reports whether the pointer is over an item in the
+// menu bar, one of this app's own included, rather than over its empty
+// part.
+func MouseOnMenuBarItem() bool {
+	var on bool
+	withPool(func() {
+		mouse := objc.Send[point](class("NSEvent"), sel("mouseLocation"))
+		primary := objc.Send[rect](class("NSScreen").Send(sel("screens")).Send(sel("firstObject")), sel("frame"))
+		x, y := mouse.X, primary.H-mouse.Y
+		eachWindow(func(w shownWindow) bool {
+			b := w.bounds
+			on = w.level == statusWindowLevel && x >= b.X && x < b.X+b.W && y >= b.Y && y < b.Y+b.H
+			return !on
+		})
+	})
+	return on
+}
+
+type shownWindow struct {
+	number uint32
+	level  int
+	pid    int
+	owner  string
+	alpha  float64
+	bounds rect
+}
+
+func eachWindow(fn func(shownWindow) bool) {
+	if loadWindowList() != nil {
+		return
+	}
+	list := windowListCopy(windowListOnScreen|windowListNoDesktop, 0)
+	if list == 0 {
+		return
+	}
+	defer list.Send(sel("release"))
+	get := func(d id, key string) id { return d.Send(sel("objectForKey:"), nsString(key)) }
+	float := func(d id, key string) float64 { return objc.Send[float64](get(d, key), sel("doubleValue")) }
+	for i := range objc.Send[uint](list, sel("count")) {
+		w := list.Send(sel("objectAtIndex:"), i)
+		alpha := 1.0
+		if a := get(w, "kCGWindowAlpha"); a != 0 {
+			alpha = objc.Send[float64](a, sel("doubleValue"))
+		}
+		b := get(w, "kCGWindowBounds")
+		if !fn(shownWindow{
+			number: objc.Send[uint32](get(w, "kCGWindowNumber"), sel("unsignedIntValue")),
+			level:  objc.Send[int](get(w, "kCGWindowLayer"), sel("intValue")),
+			pid:    objc.Send[int](get(w, "kCGWindowOwnerPID"), sel("intValue")),
+			owner:  goString(get(w, "kCGWindowOwnerName")),
+			alpha:  alpha,
+			bounds: rect{X: float(b, "X"), Y: float(b, "Y"), W: float(b, "Width"), H: float(b, "Height")},
+		}) {
+			return
+		}
+	}
 }
