@@ -77,3 +77,26 @@ func TestLayoutBarsFindTheBarAndItemUnderAPoint(t *testing.T) {
 		}
 	})
 }
+
+func TestShowingAnotherPageStopsRecordingAShortcut(t *testing.T) {
+	onMain(func() {
+		w := NewSettingsWindow(700, 480, []SidebarPane{{Title: "A", Symbol: "gearshape"}, {Title: "B", Symbol: "menubar.rectangle"}}, func(int) {})
+		p := NewPage()
+		recorder := p.ShortcutRecorder("option+command+h", "기록하려면 클릭", "키를 누르세요…", func(string) {})
+		w.SetPage(0, p, p.Group(p.Row("단축키", recorder)))
+		recorder.id.Send(sel("performClick:"), id(0))
+		if p.recording == nil {
+			t.Fatal("clicking the recorder did not start recording")
+		}
+		recorder.id.Send(sel("retain"))
+		q := NewPage()
+		w.SetPage(1, q, q.Label("x", TextBody))
+		if p.recording != nil {
+			t.Error("the old page is still recording after SetPage")
+		}
+		if got := goString(recorder.id.Send(sel("title"))); got != ShortcutLabel("option+command+h") {
+			t.Errorf("recorder title = %q, want the old shortcut", got)
+		}
+		recorder.id.Send(sel("release"))
+	})
+}
