@@ -8,17 +8,15 @@ import (
 )
 
 const (
-	hiddenBarInset    = 3.0
-	hiddenBarGap      = 4.0
-	hiddenBarRadius   = 9.0
-	hiddenItemHeight  = 24.0
-	hiddenItemRadius  = 5.0
-	menuMaterial      = 5
-	effectActive      = 1
-	behindWindow      = 0
-	hiddenBarReopen   = 300 * time.Millisecond
-	eventMaskAnyMouse = 1<<1 | 1<<3 | 1<<25
-	hoverTracking     = 0x01 | 0x80 | 0x200
+	hiddenBarInset   = 3.0
+	hiddenBarGap     = 4.0
+	hiddenBarRadius  = 9.0
+	hiddenItemHeight = 24.0
+	hiddenItemRadius = 5.0
+	menuMaterial     = 5
+	effectActive     = 1
+	behindWindow     = 0
+	hiddenBarReopen  = 300 * time.Millisecond
 )
 
 // HiddenBar shows hidden menu bar items in a strip of their own under the
@@ -29,6 +27,7 @@ type HiddenBar struct {
 	spent    id
 	items    []*hiddenBarItem
 	monitors []id
+	blocks   []objc.Block
 	closedAt time.Time
 }
 
@@ -143,7 +142,7 @@ func (h *HiddenBar) item(it BarItem, pressed func()) id {
 	fixed(view, "widthAnchor", w)
 	fixed(view, "heightAnchor", hiddenItemHeight)
 	area := class("NSTrackingArea").Send(sel("alloc")).Send(sel("initWithRect:options:owner:userInfo:"),
-		rect{}, uint(hoverTracking), view, id(0)).Send(sel("autorelease"))
+		rect{}, uint(trackingEnteredExited|trackingActiveAlways|trackingInVisibleRect), view, id(0)).Send(sel("autorelease"))
 	view.Send(sel("addTrackingArea:"), area)
 	bi := &hiddenBarItem{view: view, pressed: pressed}
 	hiddenBarItems.Store(view, bi)
@@ -173,9 +172,10 @@ func (h *HiddenBar) watchClicks() {
 		}
 		return event
 	})
+	h.blocks = []objc.Block{outside, inApp}
 	h.monitors = []id{
-		class("NSEvent").Send(sel("addGlobalMonitorForEventsMatchingMask:handler:"), uint64(eventMaskAnyMouse), outside),
-		class("NSEvent").Send(sel("addLocalMonitorForEventsMatchingMask:handler:"), uint64(eventMaskAnyMouse), inApp),
+		class("NSEvent").Send(sel("addGlobalMonitorForEventsMatchingMask:handler:"), uint64(eventMaskMouseDowns), outside),
+		class("NSEvent").Send(sel("addLocalMonitorForEventsMatchingMask:handler:"), uint64(eventMaskMouseDowns), inApp),
 	}
 	for _, m := range h.monitors {
 		m.Send(sel("retain"))
@@ -193,6 +193,10 @@ func (h *HiddenBar) Close() {
 			m.Send(sel("release"))
 		}
 		h.monitors = nil
+		for _, b := range h.blocks {
+			b.Release()
+		}
+		h.blocks = nil
 		for _, it := range h.items {
 			hiddenBarItems.Delete(it.view)
 		}
