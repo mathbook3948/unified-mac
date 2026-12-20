@@ -17,22 +17,16 @@ type shortcut struct {
 func shortcuts() []shortcut {
 	return []shortcut{
 		{
-			title: "숨긴 항목 보이기·숨기기",
+			title: "숨긴 항목 막대 열기",
 			get:   func(s menubar.Settings) string { return s.HiddenKey },
 			set:   func(s *menubar.Settings, k string) { s.HiddenKey = k },
-			run:   func(b *Bar) { b.sections.Toggle(false) },
+			run:   func(b *Bar) { b.toggleStrip(false) },
 		},
 		{
-			title: "항상 숨긴 항목까지 보이기·숨기기",
+			title: "항상 숨긴 항목까지 막대에 열기",
 			get:   func(s menubar.Settings) string { return s.AllKey },
 			set:   func(s *menubar.Settings, k string) { s.AllKey = k },
-			run:   func(b *Bar) { b.sections.Toggle(true) },
-		},
-		{
-			title: "숨긴 항목 목록 열기",
-			get:   func(s menubar.Settings) string { return s.ListKey },
-			set:   func(s *menubar.Settings, k string) { s.ListKey = k },
-			run:   func(b *Bar) { b.openList() },
+			run:   func(b *Bar) { b.toggleStrip(true) },
 		},
 	}
 }

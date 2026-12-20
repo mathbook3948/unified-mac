@@ -50,7 +50,6 @@ type Bar struct {
 	sections   *menubar.Sections
 	access     []byte
 	save       Saver
-	icon       *macos.StatusItem
 	monitor    *macos.Monitor
 	ticker     *time.Ticker
 	settings   *settingsui.Window
@@ -64,6 +63,7 @@ type Bar struct {
 	restarted  time.Time
 	recovery   recovery
 	snaps      snapshots
+	strip      macos.HiddenBar
 }
 
 // New prepares menu bar hiding. self is this app's bundle ID, which is
@@ -81,7 +81,6 @@ func New(a fyne.App, self string, settings menubar.Settings, access []byte, jour
 		return func() { t.Stop() }
 	}
 	b.sections.OnChange = func(menubar.Section) {
-		b.refreshIcon()
 		b.verifySoon()
 		b.captureSoon()
 	}
@@ -103,11 +102,8 @@ func (b *Bar) Start() {
 			log.Printf("menu bar: renew access: %v", err)
 		}
 	}
-	b.icon = macos.NewStatusItem("UnifiedMacSections")
-	b.icon.SetAction(b.clicked)
 	b.monitor = macos.WatchMouse(b.mouseMoved, b.scrolled, b.menuBarClicked)
 	b.sections.Apply()
-	b.refreshIcon()
 	b.registerHotkeys()
 	b.captureSoon()
 	b.overlay.SetLook(barLook(b.sections.Settings().Look))
@@ -139,29 +135,10 @@ func (b *Bar) reapply() {
 	}
 }
 
-func (b *Bar) refreshIcon() {
-	if b.icon == nil {
-		return
-	}
-	if b.sections.Showing() == menubar.ShowingVisible {
-		b.icon.SetSymbol("chevron.left", "숨긴 항목 보기")
-	} else {
-		b.icon.SetSymbol("chevron.right", "숨기기")
-	}
-}
-
-func (b *Bar) clicked(right bool) {
-	if right {
-		b.openList()
-		return
-	}
-	b.hovered = false
-	b.sections.Toggle(macos.OptionKeyDown())
-}
-
-// ShowHidden toggles the hidden section, as clicking the icon does.
+// ShowHidden opens or closes the strip of hidden items, as clicking an
+// empty part of the menu bar does.
 func (b *Bar) ShowHidden() {
-	b.sections.Toggle(false)
+	b.toggleStrip(false)
 }
 
 func (b *Bar) mouseMoved() {
@@ -202,17 +179,22 @@ func (b *Bar) scrolled(dy float64) {
 }
 
 func (b *Bar) menuBarClicked() {
-	if !b.sections.Settings().ShowOnClick || !macos.MouseInMenuBar() {
+	if !macos.MouseInMenuBar() {
 		return
 	}
 	before := macos.OtherWindows()
 	if menuOpen(before) {
 		return
 	}
+	wasOpen := b.strip.Shown() || b.strip.JustClosed()
+	all := macos.OptionKeyDown()
 	time.AfterFunc(clickSettle, func() {
 		fyne.Do(func() {
-			if !openedAny(before, macos.OtherWindows()) {
-				b.sections.Toggle(false)
+			switch {
+			case wasOpen:
+				b.strip.Close()
+			case !openedAny(before, macos.OtherWindows()):
+				b.showStrip(all)
 			}
 		})
 	})
@@ -277,7 +259,7 @@ func (b *Bar) setSettings(s menubar.Settings) {
 	b.sections.SetSettings(s)
 	b.recovery.reset()
 	b.save(s, b.access)
-	if old.HiddenKey != s.HiddenKey || old.AllKey != s.AllKey || old.ListKey != s.ListKey {
+	if old.HiddenKey != s.HiddenKey || old.AllKey != s.AllKey {
 		b.registerHotkeys()
 	}
 	if old.Look != s.Look {

@@ -12,10 +12,8 @@ type Settings struct {
 	RehideAfter  int      `json:"rehideAfterSeconds"`
 	ShowOnHover  bool     `json:"showOnHover"`
 	ShowOnScroll bool     `json:"showOnScroll"`
-	ShowOnClick  bool     `json:"showOnClick,omitempty"`
 	HiddenKey    string   `json:"hiddenShortcut,omitempty"`
 	AllKey       string   `json:"allShortcut,omitempty"`
-	ListKey      string   `json:"listShortcut,omitempty"`
 	Look         Look     `json:"look"`
 }
 
