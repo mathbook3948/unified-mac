@@ -83,3 +83,25 @@ func screenAt(pt point) rect {
 	}
 	return objc.Send[rect](class("NSScreen").Send(sel("mainScreen")), sel("visibleFrame"))
 }
+
+const (
+	eventFlagShift  = 1 << 17
+	eventFlagOption = 1 << 19
+	eventFlagCmd    = 1 << 20
+)
+
+// Modifiers says which modifier keys are held.
+type Modifiers struct {
+	Shift, Option, Command bool
+}
+
+// CurrentModifiers returns the modifier keys held right now.
+func CurrentModifiers() Modifiers {
+	var flags uint
+	withPool(func() { flags = objc.Send[uint](class("NSEvent"), sel("modifierFlags")) })
+	return Modifiers{
+		Shift:   flags&eventFlagShift != 0,
+		Option:  flags&eventFlagOption != 0,
+		Command: flags&eventFlagCmd != 0,
+	}
+}

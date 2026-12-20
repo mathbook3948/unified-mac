@@ -9,17 +9,22 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/mathbook3948/unified-mac/internal/clipboard"
 	"github.com/mathbook3948/unified-mac/internal/keymap"
 )
 
 // Config is everything the app keeps between launches.
 type Config struct {
-	Keyboards []keymap.Keyboard `json:"keyboards"`
+	Keyboards []keymap.Keyboard  `json:"keyboards"`
+	Clipboard clipboard.Settings `json:"clipboard"`
 }
 
 // Default is the config before the owner changes anything.
 func Default() Config {
-	return Config{Keyboards: []keymap.Keyboard{keymap.BuiltIn}}
+	return Config{
+		Keyboards: []keymap.Keyboard{keymap.BuiltIn},
+		Clipboard: clipboard.DefaultSettings(),
+	}
 }
 
 // Path is where the settings file lives.
@@ -31,8 +36,9 @@ func Path() (string, error) {
 	return filepath.Join(dir, "UnifiedMac", "config.json"), nil
 }
 
-// Load reads the file at path. When there is none, it writes Default there
-// so the owner has a file to edit, and returns it.
+// Load reads the file at path over Default, so a setting the file lacks
+// keeps its default. When there is no file, it writes Default there so the
+// owner has a file to edit, and returns it.
 func Load(path string) (Config, error) {
 	data, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -42,7 +48,7 @@ func Load(path string) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
-	var c Config
+	c := Default()
 	if err := json.Unmarshal(data, &c); err != nil {
 		return Config{}, err
 	}

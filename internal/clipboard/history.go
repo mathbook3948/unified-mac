@@ -128,6 +128,16 @@ func (h *History) Add(contents []Content, title, app string, now time.Time) (*It
 	return it, h.trim()
 }
 
+// Touch records that an item was copied again from the history: it moves
+// to the top as if copied now.
+func (h *History) Touch(id string, now time.Time) {
+	if it := h.find(id); it != nil {
+		it.LastCopied = now
+		it.Copies++
+		h.sort()
+	}
+}
+
 // Remove deletes one item.
 func (h *History) Remove(id string) {
 	h.items = slices.DeleteFunc(h.items, func(it *Item) bool { return it.ID == id })

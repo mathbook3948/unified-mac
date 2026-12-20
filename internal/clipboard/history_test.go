@@ -149,3 +149,13 @@ func TestWithoutFormattingKeepsTextAndFiles(t *testing.T) {
 		t.Errorf("an item without text lost contents: %v", got)
 	}
 }
+
+func TestTouchMovesItemToTop(t *testing.T) {
+	h := NewHistory(200, nil, firstFree)
+	a, _ := h.Add(text("a"), "a", "", t0)
+	h.Add(text("b"), "b", "", t0.Add(time.Second))
+	h.Touch(a.ID, t0.Add(2*time.Second))
+	if got := titles(h.Items()); !slices.Equal(got, []string{"a", "b"}) || a.Copies != 2 {
+		t.Errorf("Items = %v, copies = %d; want [a b] and 2", got, a.Copies)
+	}
+}
