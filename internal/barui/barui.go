@@ -175,7 +175,7 @@ func (b *Bar) scrolled(dy float64) {
 }
 
 func (b *Bar) menuBarClicked() {
-	if !macos.MouseInMenuBar() {
+	if !macos.MouseInMenuBar() || macos.MouseOnMenuBarItem() {
 		return
 	}
 	before := macos.OtherWindows()
