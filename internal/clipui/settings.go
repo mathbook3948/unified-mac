@@ -2,14 +2,13 @@ package clipui
 
 import (
 	"fmt"
-	"os"
-	"path/filepath"
 	"slices"
 	"strconv"
 
 	"fyne.io/fyne/v2"
 
 	"github.com/mathbook3948/unified-mac/internal/clipboard"
+	"github.com/mathbook3948/unified-mac/internal/config"
 	"github.com/mathbook3948/unified-mac/internal/macos"
 	"github.com/mathbook3948/unified-mac/internal/settingsui"
 )
@@ -99,16 +98,12 @@ func (p *pane) clear() {
 	})
 }
 
-func configPath() string {
-	dir, err := os.UserConfigDir()
-	if err != nil {
-		return "config.json"
-	}
-	return filepath.Join(dir, "UnifiedMac", "config.json")
-}
-
 func (p *pane) build(pg *macos.Page) macos.View {
 	s := p.clip.settings
+	path, err := config.Path()
+	if err != nil {
+		path = "config.json"
+	}
 	labels := make([]string, len(sizes))
 	for i, n := range sizes {
 		labels[i] = sizeLabel(n)
@@ -159,7 +154,7 @@ func (p *pane) build(pg *macos.Page) macos.View {
 			})),
 			pg.Row("기록하지 않는 앱", pg.Label(sizeLabel(len(s.IgnoredApps)), macos.TextSecondary)),
 		),
-		pg.Label("기록하지 않을 앱, 형식, 정규식은 "+configPath()+"에서 바꿔요. 기본으로 비밀번호 관리자가 숨김 표시한 항목은 기록하지 않아요.", macos.TextFootnote),
+		pg.Label("기록하지 않을 앱, 형식, 정규식은 "+path+"에서 바꿔요. 기본으로 비밀번호 관리자가 숨김 표시한 항목은 기록하지 않아요.", macos.TextFootnote),
 	)
 	return pg.VStack(8, views...)
 }
