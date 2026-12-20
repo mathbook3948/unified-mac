@@ -16,15 +16,6 @@ const (
 	imageFilePNG          = 4
 )
 
-type point struct{ X, Y float64 }
-
-type size struct{ W, H float64 }
-
-type rect struct {
-	Origin point
-	Size   size
-}
-
 // OptionKeyDown reports whether Option is held right now.
 func OptionKeyDown() bool {
 	var down bool
@@ -59,11 +50,11 @@ func MouseInMenuBar() bool {
 		for i := range objc.Send[uint](screens, sel("count")) {
 			screen := screens.Send(sel("objectAtIndex:"), i)
 			f := objc.Send[rect](screen, sel("frame"))
-			if mouse.X < f.Origin.X || mouse.X >= f.Origin.X+f.Size.W {
+			if mouse.X < f.X || mouse.X >= f.X+f.W {
 				continue
 			}
-			top := f.Origin.Y + f.Size.H
-			bar := top - objc.Send[rect](screen, sel("visibleFrame")).Origin.Y - objc.Send[rect](screen, sel("visibleFrame")).Size.H
+			top := f.Y + f.H
+			bar := top - objc.Send[rect](screen, sel("visibleFrame")).Y - objc.Send[rect](screen, sel("visibleFrame")).H
 			if bar <= 0 {
 				bar = objc.Send[float64](class("NSStatusBar").Send(sel("systemStatusBar")), sel("thickness"))
 			}
@@ -148,7 +139,7 @@ func LookUpApp(bundleID string, px int) (info AppInfo, ok bool) {
 			info.Name = info.Name[:n-4]
 		}
 		img := ws.Send(sel("iconForFile:"), path)
-		want := rect{Size: size{float64(px), float64(px)}}
+		want := rect{W: float64(px), H: float64(px)}
 		cg := img.Send(sel("CGImageForProposedRect:context:hints:"), &want, id(0), id(0))
 		if cg == 0 {
 			return

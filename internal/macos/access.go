@@ -4,7 +4,6 @@ import (
 	"errors"
 	"path/filepath"
 	"sync"
-	"unsafe"
 
 	"github.com/ebitengine/purego/objc"
 )
@@ -86,7 +85,7 @@ func OpenBookmark(bookmark []byte) error {
 	}
 	var err error
 	withPool(func() {
-		data := class("NSData").Send(sel("dataWithBytes:length:"), unsafe.Pointer(&bookmark[0]), len(bookmark))
+		data := nsData(bookmark)
 		var stale bool
 		var nsErr id
 		url := class("NSURL").Send(sel("URLByResolvingBookmarkData:options:relativeToURL:bookmarkDataIsStale:error:"),
@@ -100,13 +99,4 @@ func OpenBookmark(bookmark []byte) error {
 		}
 	})
 	return err
-}
-
-func goBytes(data id) []byte {
-	n := objc.Send[int](data, sel("length"))
-	if n == 0 {
-		return nil
-	}
-	p := objc.Send[*byte](data, sel("bytes"))
-	return append([]byte(nil), unsafe.Slice(p, n)...)
 }

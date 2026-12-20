@@ -4,8 +4,10 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"testing"
 
+	"github.com/mathbook3948/unified-mac/internal/clipboard"
 	"github.com/mathbook3948/unified-mac/internal/keymap"
 )
 
@@ -25,7 +27,7 @@ func TestLoadWritesDefaultWhenMissing(t *testing.T) {
 
 func TestSaveThenLoadKeepsExternalKeyboard(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.json")
-	want := Config{Keyboards: []keymap.Keyboard{
+	want := Config{Clipboard: clipboard.DefaultSettings(), Keyboards: []keymap.Keyboard{
 		keymap.BuiltIn,
 		{Name: "External", VendorID: 0xae24, ProductID: 0x8918, Remaps: []keymap.Remap{
 			{From: "left_control", To: "left_command"},
@@ -41,6 +43,56 @@ func TestSaveThenLoadKeepsExternalKeyboard(t *testing.T) {
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("Load after Save = %+v, want %+v", got, want)
+	}
+}
+
+func TestLoadKeepsDefaultsForMissingSettings(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	if err := os.WriteFile(path, []byte(`{"keyboards": [], "clipboard": {"paste_by_default": true}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	c, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(c.Keyboards) != 0 {
+		t.Errorf("keyboards = %v, want the file's empty list", c.Keyboards)
+	}
+	if !c.Clipboard.PasteByDefault || c.Clipboard.Size != 200 || c.Clipboard.Hotkey != "shift+command+c" {
+		t.Errorf("clipboard = %+v, want paste_by_default from the file and the rest default", c.Clipboard)
+	}
+}
+
+func TestLoadReplacesDefaultKeyboardsWhole(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	if err := os.WriteFile(path, []byte(`{"keyboards": [{"name": "Ext"}]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	c, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []keymap.Keyboard{{Name: "Ext"}}
+	if !reflect.DeepEqual(c.Keyboards, want) {
+		t.Errorf("keyboards = %+v, want %+v with nothing left from the built-in keyboard", c.Keyboards, want)
+	}
+}
+
+func TestLoadLeavesDefaultsUntouched(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	if err := os.WriteFile(path, []byte(`{"clipboard": {"ignored_types": ["x"]}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	want := slices.Clone(Default().Clipboard.IgnoredTypes)
+	c, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(c.Clipboard.IgnoredTypes, []string{"x"}) {
+		t.Errorf("ignored_types = %v, want [x]", c.Clipboard.IgnoredTypes)
+	}
+	if got := Default().Clipboard.IgnoredTypes; !reflect.DeepEqual(got, want) {
+		t.Errorf("default ignored_types after Load = %v, want %v", got, want)
 	}
 }
 
