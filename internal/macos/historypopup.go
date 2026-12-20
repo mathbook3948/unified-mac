@@ -22,10 +22,8 @@ const (
 	historyTruncateTail = 4
 	historyNoFocusRing  = 1
 	historyGravityTop   = 1
-	historyKeyDownMask  = 1 << 10
 	historyFlagsMask    = 1 << 12
 	historyKeyDownType  = 10
-	historyRowTracking  = 0x01 | 0x80 | 0x200
 	historyFillWidth    = 7
 )
 
@@ -67,6 +65,7 @@ type HistoryPopup struct {
 	footerRows                          []*historyRow
 	selected                            int
 	monitor                             id
+	monitorBlock                        objc.Block
 }
 
 type historyRow struct {
@@ -162,7 +161,7 @@ func newHistoryRow(row HistoryRow, hover, pressed func()) *historyRow {
 	lead.Send(sel("trailingAnchor")).Send(sel("constraintLessThanOrEqualToAnchor:constant:"), r.shortcut.Send(sel("leadingAnchor")), -historyTextInset).Send(sel("setActive:"), true)
 	fixed(view, "heightAnchor", r.height)
 	area := class("NSTrackingArea").Send(sel("alloc")).Send(sel("initWithRect:options:owner:userInfo:"),
-		rect{}, uint(historyRowTracking), view, id(0)).Send(sel("autorelease"))
+		rect{}, uint(trackingEnteredExited|trackingActiveAlways|trackingInVisibleRect), view, id(0)).Send(sel("autorelease"))
 	view.Send(sel("addTrackingArea:"), area)
 	historyRows.Store(view, r)
 	r.highlight(false)
@@ -449,7 +448,8 @@ func (p *HistoryPopup) watchKeys() {
 		}
 		return event
 	})
-	p.monitor = class("NSEvent").Send(sel("addLocalMonitorForEventsMatchingMask:handler:"), uint64(historyKeyDownMask|historyFlagsMask), block)
+	p.monitorBlock = block
+	p.monitor = class("NSEvent").Send(sel("addLocalMonitorForEventsMatchingMask:handler:"), uint64(eventMaskKeyDown|historyFlagsMask), block)
 	p.monitor.Send(sel("retain"))
 }
 
@@ -468,6 +468,7 @@ func (p *HistoryPopup) stopWatching() {
 		class("NSEvent").Send(sel("removeMonitor:"), p.monitor)
 		p.monitor.Send(sel("release"))
 		p.monitor = 0
+		p.monitorBlock.Release()
 	}
 }
 
