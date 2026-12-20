@@ -114,7 +114,7 @@ func TestHiddenListHasRunningItemsBySection(t *testing.T) {
 	st.AlwaysHidden = []string{"com.apple.menuextra.sound", "com.apple.menuextra.airdrop"}
 	b := &Bar{
 		sections: menubar.NewSections(noHider{}, st),
-		system:   menubar.NewSystemHider(hostPrefs{"Sound": 18}, filepath.Join(t.TempDir(), "system.json")),
+		system:   menubar.NewSystemHider(hostPrefs{"Sound": 18}, menubar.NewJournal(filepath.Join(t.TempDir(), "system.json"))),
 	}
 	var got []string
 	for _, e := range b.hiddenEntries(false) {

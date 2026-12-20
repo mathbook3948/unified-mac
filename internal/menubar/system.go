@@ -1,11 +1,7 @@
 package menubar
 
 import (
-	"encoding/json"
 	"errors"
-	"io/fs"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 )
@@ -67,18 +63,16 @@ type HostPrefs interface {
 
 // SystemHider hides system items by setting their keys to SystemHidden,
 // and shows them by putting back the value it replaced. It keeps those
-// values in a journal file, so a crash is undone at the next launch and an
+// values in the journal, so a crash is undone at the next launch and an
 // item the user hid in System Settings is never shown.
 type SystemHider struct {
 	prefs   HostPrefs
-	journal string
-	saved   map[string]*int
-	loaded  bool
+	journal *Journal
 }
 
-// NewSystemHider keeps its journal at journalPath.
-func NewSystemHider(prefs HostPrefs, journalPath string) *SystemHider {
-	return &SystemHider{prefs: prefs, journal: journalPath, saved: map[string]*int{}}
+// NewSystemHider records what it hides in journal.
+func NewSystemHider(prefs HostPrefs, journal *Journal) *SystemHider {
+	return &SystemHider{prefs: prefs, journal: journal}
 }
 
 // Apply hides exactly the system items in hide and shows every one it hid
@@ -87,7 +81,7 @@ func NewSystemHider(prefs HostPrefs, journalPath string) *SystemHider {
 // the value only after the item is shown again, so a crash between the
 // two never leaves an item hidden with nothing to restore it from.
 func (h *SystemHider) Apply(hide []string) ([]string, error) {
-	if err := h.load(); err != nil {
+	if err := h.journal.load(); err != nil {
 		return nil, err
 	}
 	var toHide []SystemItem
@@ -100,17 +94,17 @@ func (h *SystemHider) Apply(hide []string) ([]string, error) {
 		if found && v == SystemHidden {
 			continue
 		}
-		if _, ours := h.saved[id]; !ours {
+		if _, ours := h.journal.system[id]; !ours {
 			if found {
-				h.saved[id] = &v
+				h.journal.system[id] = &v
 			} else {
-				h.saved[id] = nil
+				h.journal.system[id] = nil
 			}
 		}
 		toHide = append(toHide, item)
 	}
 	if len(toHide) > 0 {
-		if err := h.save(); err != nil {
+		if err := h.journal.save(); err != nil {
 			return nil, err
 		}
 	}
@@ -120,13 +114,13 @@ func (h *SystemHider) Apply(hide []string) ([]string, error) {
 			errs = append(errs, err)
 		}
 	}
-	for id, old := range h.saved {
+	for id, old := range h.journal.system {
 		if slices.Contains(hide, id) {
 			continue
 		}
 		item, ok := systemItem(id)
 		if !ok {
-			delete(h.saved, id)
+			delete(h.journal.system, id)
 			continue
 		}
 		if v, found := h.prefs.Int(item.Key); found && v == SystemHidden {
@@ -141,16 +135,16 @@ func (h *SystemHider) Apply(hide []string) ([]string, error) {
 				continue
 			}
 		}
-		delete(h.saved, id)
+		delete(h.journal.system, id)
 	}
-	errs = append(errs, h.save())
+	errs = append(errs, h.journal.save())
 	return nil, errors.Join(errs...)
 }
 
 // Hidden lists the system items this SystemHider has hidden, sorted.
 func (h *SystemHider) Hidden() []string {
-	ids := make([]string, 0, len(h.saved))
-	for id := range h.saved {
+	ids := make([]string, 0, len(h.journal.system))
+	for id := range h.journal.system {
 		ids = append(ids, id)
 	}
 	slices.Sort(ids)
@@ -161,55 +155,19 @@ func (h *SystemHider) Hidden() []string {
 // there when active, plus those this SystemHider hid. Items the user
 // switched off in System Settings are left out.
 func (h *SystemHider) Present() []SystemItem {
-	if err := h.load(); err != nil {
+	if err := h.journal.load(); err != nil {
 		return nil
 	}
 	var items []SystemItem
 	for _, item := range SystemItems {
 		v, found := h.prefs.Int(item.Key)
-		_, ours := h.saved[item.ID]
+		_, ours := h.journal.system[item.ID]
 		switch {
 		case ours, found && v != SystemHidden, !found && item.Default:
 			items = append(items, item)
 		}
 	}
 	return items
-}
-
-func (h *SystemHider) load() error {
-	if h.loaded {
-		return nil
-	}
-	data, err := os.ReadFile(h.journal)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
-	}
-	if err == nil {
-		var saved map[string]*int
-		if err := json.Unmarshal(data, &saved); err != nil {
-			return err
-		}
-		for id, v := range saved {
-			h.saved[id] = v
-		}
-	}
-	h.loaded = true
-	return nil
-}
-
-func (h *SystemHider) save() error {
-	data, err := json.Marshal(h.saved)
-	if err != nil {
-		return err
-	}
-	if err := os.MkdirAll(filepath.Dir(h.journal), 0o755); err != nil {
-		return err
-	}
-	tmp := h.journal + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, h.journal)
 }
 
 // Split hides apps with Apps and system items with System.
