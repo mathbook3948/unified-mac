@@ -5,8 +5,10 @@ import (
 	"os"
 	"path/filepath"
 
+	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/app"
 
+	"github.com/mathbook3948/unified-mac/internal/awake"
 	"github.com/mathbook3948/unified-mac/internal/clipboard"
 	"github.com/mathbook3948/unified-mac/internal/clipui"
 	"github.com/mathbook3948/unified-mac/internal/config"
@@ -38,6 +40,39 @@ func clipboardStore() clipboard.Store {
 	return clipboard.Store{Dir: filepath.Join(dir, "UnifiedMac", "clipboard")}
 }
 
+type menuBar struct {
+	app   fyne.App
+	icon  *macos.StatusItem
+	clip  *clipui.Clipboard
+	awake *awake.Session
+}
+
+func (m *menuBar) refresh() {
+	m.icon.SetMenu([]macos.MenuItem{
+		{Title: "클립보드 기록", OnClick: m.clip.Open},
+		{Title: "잠자기 방지", Checked: m.awake != nil, OnClick: m.toggleAwake},
+		{Title: "UnifiedMac 종료", Key: "q", OnClick: m.app.Quit},
+	})
+}
+
+func (m *menuBar) toggleAwake() {
+	if m.awake != nil {
+		if err := m.awake.Stop(); err != nil {
+			log.Print(err)
+			return
+		}
+		m.awake = nil
+	} else {
+		s, err := awake.Start()
+		if err != nil {
+			log.Print(err)
+			return
+		}
+		m.awake = s
+	}
+	fyne.Do(m.refresh)
+}
+
 func main() {
 	cfg := loadConfig()
 	a := app.NewWithID(appID)
@@ -45,14 +80,12 @@ func main() {
 	if err != nil {
 		log.Fatalf("clipboard: %v", err)
 	}
+	m := &menuBar{app: a, clip: clip}
 	a.Lifecycle().SetOnStarted(func() {
 		macos.SetAccessory()
-		icon := macos.NewStatusItem("UnifiedMac")
-		icon.SetSymbol("square.grid.2x2", "UnifiedMac")
-		icon.SetMenu([]macos.MenuItem{
-			{Title: "클립보드 기록", OnClick: clip.Open},
-			{Title: "UnifiedMac 종료", Key: "q", OnClick: a.Quit},
-		})
+		m.icon = macos.NewStatusItem("UnifiedMac")
+		m.icon.SetSymbol("square.grid.2x2", "UnifiedMac")
+		m.refresh()
 		if err := keymap.Apply(cfg.Keyboards); err != nil {
 			log.Print(err)
 		}

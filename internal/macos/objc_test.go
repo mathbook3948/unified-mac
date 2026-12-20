@@ -80,3 +80,29 @@ func TestRowWithoutActionIsDisabled(t *testing.T) {
 		}
 	})
 }
+
+func TestCheckedRowShowsOnState(t *testing.T) {
+	onMain(func() {
+		m := newMenu([]MenuItem{{Title: "켬", Checked: true, OnClick: func() {}}, {Title: "끔", OnClick: func() {}}})
+		defer m.release()
+		for i, want := range []int{controlStateOn, 0} {
+			row := m.id.Send(sel("itemAtIndex:"), i)
+			if got := objc.Send[int](row, sel("state")); got != want {
+				t.Errorf("row %d state = %d, want %d", i, got, want)
+			}
+		}
+	})
+}
+
+func TestPerformingRowCallsOnClick(t *testing.T) {
+	clicked := 0
+	onMain(func() {
+		class("NSApplication").Send(sel("sharedApplication"))
+		m := newMenu([]MenuItem{{Title: "행", OnClick: func() { clicked++ }}})
+		defer m.release()
+		m.id.Send(sel("performActionForItemAtIndex:"), 0)
+	})
+	if clicked != 1 {
+		t.Errorf("OnClick ran %d times, want 1", clicked)
+	}
+}
