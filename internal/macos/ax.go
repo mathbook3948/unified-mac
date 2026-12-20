@@ -25,6 +25,7 @@ var ax struct {
 	setTimeout        func(element id, seconds float32) int32
 	trusted           func(options id) bool
 	getPID            func(element id, pid *int32) int32
+	valueGet          func(value id, kind int32, out unsafe.Pointer) bool
 	promptKey         id
 }
 
@@ -39,6 +40,7 @@ var loadAX = sync.OnceValue(func() error {
 	purego.RegisterLibFunc(&ax.setTimeout, lib, "AXUIElementSetMessagingTimeout")
 	purego.RegisterLibFunc(&ax.trusted, lib, "AXIsProcessTrustedWithOptions")
 	purego.RegisterLibFunc(&ax.getPID, lib, "AXUIElementGetPid")
+	purego.RegisterLibFunc(&ax.valueGet, lib, "AXValueGetValue")
 	sym, err := purego.Dlsym(lib, "kAXTrustedCheckOptionPrompt")
 	if err != nil {
 		return err
@@ -75,6 +77,23 @@ func axAttribute(element id, name string) id {
 		return 0
 	}
 	return v.Send(sel("autorelease"))
+}
+
+const (
+	axValuePoint = 1
+	axValueSize  = 2
+)
+
+func axFrame(element id) Frame {
+	var p point
+	var s size
+	if v := axAttribute(element, "AXPosition"); v != 0 {
+		ax.valueGet(v, axValuePoint, unsafe.Pointer(&p))
+	}
+	if v := axAttribute(element, "AXSize"); v != 0 {
+		ax.valueGet(v, axValueSize, unsafe.Pointer(&s))
+	}
+	return Frame{X: p.X, Y: p.Y, W: s.W, H: s.H}
 }
 
 func extras(pid int) (id, error) {

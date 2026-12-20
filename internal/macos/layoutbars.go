@@ -15,13 +15,16 @@ const (
 )
 
 // BarItem is an app's icon in a layout bar. An item with Symbol is drawn
-// as that SF Symbol in white, as macOS draws its own menu bar items, and
-// Icon is ignored.
+// as that SF Symbol in white, as macOS draws its own menu bar items. An
+// item with Snapshot, a PNG of its items captured from the menu bar, is
+// drawn as that at its own size. Otherwise it is drawn as Icon, the app's
+// icon.
 type BarItem struct {
-	ID     string
-	Name   string
-	Icon   []byte
-	Symbol string
+	ID       string
+	Name     string
+	Icon     []byte
+	Snapshot []byte
+	Symbol   string
 }
 
 // LayoutBar is one section of the menu bar, drawn as a strip of the
@@ -275,6 +278,24 @@ func whiteSymbol(name string, pointSize float64) id {
 	return img.Send(sel("imageWithSymbolConfiguration:"), cfg)
 }
 
+func barItemImage(it BarItem) (img id, w, h float64) {
+	if it.Symbol != "" {
+		if img = whiteSymbol(it.Symbol, 14); img != 0 {
+			return img, barItemWidth, barIconSize
+		}
+	}
+	if img = imageFromPNG(it.Snapshot); img != 0 {
+		sz := objc.Send[size](img, sel("size"))
+		if sz.W > 0 && sz.H > 0 && sz.H <= barHeight {
+			return img, sz.W, sz.H
+		}
+	}
+	if img = imageFromPNG(it.Icon); img == 0 {
+		img = class("NSImage").Send(sel("imageNamed:"), nsString("NSApplicationIcon"))
+	}
+	return img, barItemWidth, barIconSize
+}
+
 func backdropImage(png []byte) id {
 	img := imageFromPNG(png)
 	if img == 0 {
@@ -323,18 +344,12 @@ func (p *Page) LayoutBars(bars []LayoutBar, backdrop []byte, onMove func(id stri
 				inner.Send(sel("addView:inGravity:"), hint, gravityLeading)
 			}
 			for _, it := range spec.Items {
-				img := imageFromPNG(it.Icon)
-				if it.Symbol != "" {
-					img = whiteSymbol(it.Symbol, 14)
-				}
-				if img == 0 {
-					img = class("NSImage").Send(sel("imageNamed:"), nsString("NSApplicationIcon"))
-				}
+				img, w, h := barItemImage(it)
 				iv := noAutoresize(class("NSImageView").Send(sel("imageViewWithImage:"), img))
 				iv.Send(sel("setImageScaling:"), 3)
 				iv.Send(sel("setToolTip:"), nsString(it.Name))
-				fixed(iv, "widthAnchor", barItemWidth)
-				fixed(iv, "heightAnchor", barIconSize)
+				fixed(iv, "widthAnchor", w)
+				fixed(iv, "heightAnchor", h)
 				inner.Send(sel("addView:inGravity:"), iv, gravityTrailing)
 				bv.items = append(bv.items, barItemView{view: iv, item: it})
 			}

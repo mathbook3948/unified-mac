@@ -32,20 +32,17 @@ func RestartMenuBarAgent() error {
 	return syscall.Kill(pid, syscall.SIGTERM)
 }
 
-// DrawnMenuBarApps lists the processes whose items MenuBarAgent draws in
-// the menu bar now. It needs Accessibility.
-func DrawnMenuBarApps() (map[int]bool, error) {
+func eachDrawnItem(fn func(owner int, element id)) error {
 	if err := loadAX(); err != nil {
-		return nil, err
+		return err
 	}
 	if !AccessibilityAllowed(false) {
-		return nil, ErrNoAccessibility
+		return ErrNoAccessibility
 	}
 	pid := menuBarAgentPID()
 	if pid == 0 {
-		return nil, ErrNoMenuBarAgent
+		return ErrNoMenuBarAgent
 	}
-	drawn := map[int]bool{}
 	withPool(func() {
 		agent := ax.createApplication(int32(pid)).Send(sel("autorelease"))
 		ax.setTimeout(agent, axTimeoutSeconds)
@@ -64,15 +61,40 @@ func DrawnMenuBarApps() (map[int]bool, error) {
 					continue
 				}
 				for k := range objc.Send[uint](kids, sel("count")) {
+					kid := kids.Send(sel("objectAtIndex:"), k)
 					var owner int32
-					if ax.getPID(kids.Send(sel("objectAtIndex:"), k), &owner) == 0 && int(owner) != pid {
-						drawn[int(owner)] = true
+					if ax.getPID(kid, &owner) == 0 && int(owner) != pid {
+						fn(int(owner), kid)
 					}
 				}
 			}
 		}
 	})
-	return drawn, nil
+	return nil
+}
+
+// DrawnMenuBarApps lists the processes whose items MenuBarAgent draws in
+// the menu bar now. It needs Accessibility.
+func DrawnMenuBarApps() (map[int]bool, error) {
+	drawn := map[int]bool{}
+	err := eachDrawnItem(func(owner int, _ id) { drawn[owner] = true })
+	return drawn, err
+}
+
+// DrawnMenuBarItems maps the bundle ID of each app MenuBarAgent draws
+// items for to where those items are on screen. It needs Accessibility.
+func DrawnMenuBarItems() (map[string][]Frame, error) {
+	frames := map[string][]Frame{}
+	err := eachDrawnItem(func(owner int, element id) {
+		app := class("NSRunningApplication").Send(sel("runningApplicationWithProcessIdentifier:"), owner)
+		if app == 0 {
+			return
+		}
+		if bid := goString(app.Send(sel("bundleIdentifier"))); bid != "" {
+			frames[bid] = append(frames[bid], axFrame(element))
+		}
+	})
+	return frames, err
 }
 
 // PIDsOf lists the running processes of bundleID.
