@@ -58,17 +58,23 @@ func AskScreenCapture() {
 // screen.
 type Frame struct{ X, Y, W, H float64 }
 
+func (f Frame) empty() bool { return f.W <= 0 || f.H <= 0 }
+
 func union(frames []Frame) Frame {
-	if len(frames) == 0 {
-		return Frame{}
+	var u Frame
+	for _, f := range frames {
+		if f.empty() {
+			continue
+		}
+		if u.empty() {
+			u = f
+			continue
+		}
+		left, top := math.Min(u.X, f.X), math.Min(u.Y, f.Y)
+		right, bottom := math.Max(u.X+u.W, f.X+f.W), math.Max(u.Y+u.H, f.Y+f.H)
+		u = Frame{X: left, Y: top, W: right - left, H: bottom - top}
 	}
-	left, top := frames[0].X, frames[0].Y
-	right, bottom := left+frames[0].W, top+frames[0].H
-	for _, f := range frames[1:] {
-		left, top = math.Min(left, f.X), math.Min(top, f.Y)
-		right, bottom = math.Max(right, f.X+f.W), math.Max(bottom, f.Y+f.H)
-	}
-	return Frame{X: left, Y: top, W: right - left, H: bottom - top}
+	return u
 }
 
 func pixelRect(f, bar Frame, scale float64) rect {
@@ -197,7 +203,7 @@ func captureMenuBarItems(items map[string][]Frame) (map[string][]byte, error) {
 		defer image.Send(sel("release"))
 		for key, frames := range items {
 			f := union(frames)
-			if f.W <= 0 || f.H <= 0 || f.X < bar.X || f.X+f.W > bar.X+bar.W || f.Y < bar.Y || f.Y+f.H > bar.Y+bar.H {
+			if f.empty() || f.X < bar.X || f.X+f.W > bar.X+bar.W || f.Y < bar.Y || f.Y+f.H > bar.Y+bar.H {
 				continue
 			}
 			part := screenCapture.crop(image, pixelRect(f, bar, scale))

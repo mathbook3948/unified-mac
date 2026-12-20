@@ -82,7 +82,8 @@ func DrawnMenuBarApps() (map[int]bool, error) {
 }
 
 // DrawnMenuBarItems maps the bundle ID of each app MenuBarAgent draws
-// items for to where those items are on screen. It needs Accessibility.
+// items for to where those items are on screen. Hidden items have no frame
+// and are left out. It needs Accessibility.
 func DrawnMenuBarItems() (map[string][]Frame, error) {
 	frames := map[string][]Frame{}
 	err := eachDrawnItem(func(owner int, element id) {
@@ -90,8 +91,9 @@ func DrawnMenuBarItems() (map[string][]Frame, error) {
 		if app == 0 {
 			return
 		}
-		if bid := goString(app.Send(sel("bundleIdentifier"))); bid != "" {
-			frames[bid] = append(frames[bid], axFrame(element))
+		f := axFrame(element)
+		if bid := goString(app.Send(sel("bundleIdentifier"))); bid != "" && !f.empty() {
+			frames[bid] = append(frames[bid], f)
 		}
 	})
 	return frames, err
