@@ -58,3 +58,12 @@ func TestRegisterHotkeysReportsUnreadableShortcuts(t *testing.T) {
 		t.Errorf("valid shortcut: err %v, %d registered", b.hotkeyErrs[1], len(b.hotkeys))
 	}
 }
+
+func TestSpacingLabels(t *testing.T) {
+	if spacingLabel(0) != "기본" || spacingLabel(-8) != "좁게" || spacingLabel(3) != "사용자 지정 (3)" {
+		t.Errorf("labels: %q %q %q", spacingLabel(0), spacingLabel(-8), spacingLabel(3))
+	}
+	if len(spacingOffsets) != len(spacingNames) {
+		t.Error("every offset needs a name")
+	}
+}
