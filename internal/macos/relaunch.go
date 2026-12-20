@@ -2,6 +2,7 @@ package macos
 
 import (
 	"slices"
+	"syscall"
 	"time"
 
 	"github.com/ebitengine/purego/objc"
@@ -100,8 +101,12 @@ func RelaunchApps(bundleIDs, forceQuit []string, done func(Relaunched)) {
 
 func terminated(app id) bool {
 	var t bool
-	withPool(func() { t = sendBool(app, "isTerminated") })
-	return t
+	var pid int
+	withPool(func() {
+		t = sendBool(app, "isTerminated")
+		pid = objc.Send[int](app, sel("processIdentifier"))
+	})
+	return t || (pid > 0 && syscall.Kill(pid, 0) == syscall.ESRCH)
 }
 
 func running(bundleID string) bool {
