@@ -3,12 +3,16 @@ package main
 import (
 	"errors"
 	"log"
+	"os"
+	"path/filepath"
 	"strconv"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/app"
 
 	"github.com/mathbook3948/unified-mac/internal/awake"
+	"github.com/mathbook3948/unified-mac/internal/clipboard"
+	"github.com/mathbook3948/unified-mac/internal/clipui"
 	"github.com/mathbook3948/unified-mac/internal/config"
 	"github.com/mathbook3948/unified-mac/internal/keymap"
 	"github.com/mathbook3948/unified-mac/internal/macos"
@@ -30,14 +34,24 @@ func loadConfig() config.Config {
 	return c
 }
 
+func clipboardStore() clipboard.Store {
+	dir, err := os.UserConfigDir()
+	if err != nil {
+		log.Fatalf("clipboard: %v", err)
+	}
+	return clipboard.Store{Dir: filepath.Join(dir, "UnifiedMac", "clipboard")}
+}
+
 type menuBar struct {
 	app   fyne.App
 	icon  *macos.StatusItem
+	clip  *clipui.Clipboard
 	awake *awake.Session
 }
 
 func (m *menuBar) refresh() {
 	items := []macos.MenuItem{
+		{Title: "클립보드 기록", OnClick: m.clip.Open},
 		{Title: "잠자기 방지", Checked: m.awake != nil, OnClick: m.toggleAwake},
 	}
 	if row, ok := m.chargeRow(); ok {
@@ -103,7 +117,11 @@ func (m *menuBar) toggleAwake() {
 func main() {
 	cfg := loadConfig()
 	a := app.NewWithID(appID)
-	m := &menuBar{app: a}
+	clip, err := clipui.New(a, cfg.Clipboard, clipboardStore())
+	if err != nil {
+		log.Fatalf("clipboard: %v", err)
+	}
+	m := &menuBar{app: a, clip: clip}
 	a.Lifecycle().SetOnStarted(func() {
 		macos.SetAccessory()
 		m.icon = macos.NewStatusItem("UnifiedMac")
@@ -112,11 +130,15 @@ func main() {
 		if err := keymap.Apply(cfg.Keyboards); err != nil {
 			log.Print(err)
 		}
+		if err := clip.Start(); err != nil {
+			log.Printf("clipboard: %v", err)
+		}
 	})
 	a.Lifecycle().SetOnStopped(func() {
 		if err := keymap.Clear(cfg.Keyboards); err != nil {
 			log.Print(err)
 		}
+		clip.Stop()
 	})
 	a.Run()
 }
