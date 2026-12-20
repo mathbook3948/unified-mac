@@ -14,11 +14,13 @@ import (
 const (
 	paneLayout = iota
 	paneGeneral
+	paneShortcuts
 )
 
 var panes = []macos.SidebarPane{
-	paneLayout:  {Title: "레이아웃", Subtitle: "보이는 항목, 숨긴 항목, 항상 숨긴 항목", Symbol: "menubar.rectangle"},
-	paneGeneral: {Title: "일반", Subtitle: "숨긴 항목을 보이고 다시 숨기는 방법", Symbol: "gearshape"},
+	paneLayout:    {Title: "레이아웃", Subtitle: "보이는 항목, 숨긴 항목, 항상 숨긴 항목", Symbol: "menubar.rectangle"},
+	paneGeneral:   {Title: "일반", Subtitle: "숨긴 항목을 보이고 다시 숨기는 방법", Symbol: "gearshape"},
+	paneShortcuts: {Title: "단축키", Subtitle: "어느 앱에서든 쓰는 키보드 단축키", Symbol: "keyboard"},
 }
 
 type section struct {
@@ -103,9 +105,12 @@ func (s *settingsWindow) refresh() {
 func (s *settingsWindow) show(pane int) {
 	p := macos.NewPage()
 	var root macos.View
-	if pane == paneGeneral {
+	switch pane {
+	case paneGeneral:
 		root = s.general(p)
-	} else {
+	case paneShortcuts:
+		root = s.shortcuts(p)
+	default:
 		root = s.layout(p)
 	}
 	s.native.SetPage(pane, p, root)
@@ -218,4 +223,27 @@ func (s *settingsWindow) rows() []appRow {
 		})
 	}
 	return rows
+}
+
+func (s *settingsWindow) shortcuts(p *macos.Page) macos.View {
+	st := s.bar.sections.Settings()
+	var rows []macos.View
+	var errs []macos.View
+	for i, sc := range shortcuts {
+		rows = append(rows, p.Row(sc.title, p.ShortcutRecorder(sc.get(st), "기록하려면 클릭", "키를 누르세요…", func(key string) {
+			later(func() {
+				st := s.bar.sections.Settings()
+				sc.set(&st, key)
+				s.bar.setSettings(st)
+				s.refresh()
+			})
+		})))
+		if err := s.bar.hotkeyErrs[i]; err != nil {
+			errs = append(errs, p.Label(err.Error()+" — 다른 앱이 이미 쓰는 단축키일 수 있어요.", macos.TextFootnote))
+		}
+	}
+	views := []macos.View{p.Label("메뉴 막대", macos.TextHeadline), p.Group(rows...)}
+	views = append(views, errs...)
+	views = append(views, p.Label("단축키 칸을 누른 뒤 ⌘, ⌥, ⌃ 중 하나와 함께 키를 눌러요. Delete는 단축키를 지우고 Esc는 취소해요.", macos.TextFootnote))
+	return p.VStack(8, views...)
 }

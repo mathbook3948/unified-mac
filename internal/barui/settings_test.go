@@ -35,3 +35,26 @@ func TestRehideLabels(t *testing.T) {
 		}
 	}
 }
+
+type noHider struct{}
+
+func (noHider) Apply([]string) ([]string, error) { return nil, nil }
+
+func TestRegisterHotkeysReportsUnreadableShortcuts(t *testing.T) {
+	st := menubar.DefaultSettings()
+	st.HiddenKey = "command+§"
+	st.AllKey = "control+option+shift+command+k"
+	b := &Bar{sections: menubar.NewSections(noHider{}, st)}
+	b.registerHotkeys()
+	defer func() {
+		for _, h := range b.hotkeys {
+			h.Unregister()
+		}
+	}()
+	if b.hotkeyErrs[0] == nil {
+		t.Error("an unknown key gave no error")
+	}
+	if b.hotkeyErrs[1] != nil || len(b.hotkeys) != 1 {
+		t.Errorf("valid shortcut: err %v, %d registered", b.hotkeyErrs[1], len(b.hotkeys))
+	}
+}
