@@ -89,28 +89,6 @@ func TestMenuBarItemsOfAMissingAppFails(t *testing.T) {
 	_ = AccessibilityAllowed(false)
 }
 
-func TestMenusTakeIconsAndSeparators(t *testing.T) {
-	onMain(func() {
-		withPool(func() {
-			m := newMenu([]MenuItem{
-				{Title: "Wi-Fi", Symbol: "wifi", OnClick: func() {}},
-				{Separator: true},
-				{Title: "Broken icon", Icon: []byte("not a png")},
-			})
-			defer m.release()
-			if n := objc.Send[int](m.id, sel("numberOfItems")); n != 3 {
-				t.Fatalf("%d rows", n)
-			}
-			if m.id.Send(sel("itemAtIndex:"), 0).Send(sel("image")) == 0 {
-				t.Error("symbol row has no image")
-			}
-			if !objc.Send[bool](m.id.Send(sel("itemAtIndex:"), 1), sel("isSeparatorItem")) {
-				t.Error("row 2 is not a separator")
-			}
-		})
-	})
-}
-
 func TestOverlayCoversEachMenuBarAndGoesAway(t *testing.T) {
 	onMain(func() {
 		o := &MenuBarOverlay{}

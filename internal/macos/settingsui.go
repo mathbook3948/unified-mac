@@ -7,6 +7,7 @@ import (
 )
 
 const (
+	controlStateOn            = 1
 	windowTitled              = 1
 	windowClosable            = 1 << 1
 	windowMiniaturizable      = 1 << 2
