@@ -54,6 +54,7 @@ type appRow struct {
 	id      string
 	name    string
 	icon    []byte
+	symbol  string
 	running bool
 	off     bool
 	section menubar.Section
@@ -70,7 +71,7 @@ func layoutBars(rows []appRow) []macos.LayoutBar {
 		bars[i] = macos.LayoutBar{Title: s.title, Hint: s.hint, Move: s.move}
 		for _, r := range shown {
 			if r.section == s.id {
-				bars[i].Items = append(bars[i].Items, macos.BarItem{ID: r.id, Name: r.name, Icon: r.icon})
+				bars[i].Items = append(bars[i].Items, macos.BarItem{ID: r.id, Name: r.name, Icon: r.icon, Symbol: r.symbol})
 			}
 		}
 		bars[i].Count = strconv.Itoa(len(bars[i].Items)) + "개"
@@ -144,7 +145,7 @@ func (s *settingsWindow) layout(p *macos.Page) macos.View {
 	}
 	return p.VStack(12,
 		p.LayoutBars(layoutBars(s.rows()), s.backdrop, move),
-		p.Label("아이콘을 끌어서 다른 구역으로 옮기거나, 아이콘을 클릭해서 옮길 구역을 골라요. 지금 실행 중이고 메뉴 막대에 항목을 둔 앱만 보여요.", macos.TextFootnote),
+		p.Label("아이콘을 끌어서 다른 구역으로 옮기거나, 아이콘을 클릭해서 옮길 구역을 골라요. 지금 실행 중이고 메뉴 막대에 항목을 둔 앱과, 시스템 설정 › 메뉴 막대에서 켜 둔 macOS 항목이 보여요. 시계와 제어 센터는 숨길 수 없어요.", macos.TextFootnote),
 	)
 }
 
@@ -224,6 +225,15 @@ func (s *settingsWindow) rows() []appRow {
 			running: info.Running,
 			off:     !allowed && !slices.Contains(hiddenByUs, id),
 			section: settings.SectionOf(id),
+		})
+	}
+	for _, item := range s.bar.system.Present() {
+		rows = append(rows, appRow{
+			id:      item.ID,
+			name:    item.Name,
+			symbol:  item.Symbol,
+			running: true,
+			section: settings.SectionOf(item.ID),
 		})
 	}
 	return rows

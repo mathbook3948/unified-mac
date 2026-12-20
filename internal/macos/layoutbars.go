@@ -14,11 +14,14 @@ const (
 	dragThreshold = 3.0
 )
 
-// BarItem is an app's icon in a layout bar.
+// BarItem is an app's icon in a layout bar. An item with Symbol is drawn
+// as that SF Symbol in white, as macOS draws its own menu bar items, and
+// Icon is ignored.
 type BarItem struct {
-	ID   string
-	Name string
-	Icon []byte
+	ID     string
+	Name   string
+	Icon   []byte
+	Symbol string
 }
 
 // LayoutBar is one section of the menu bar, drawn as a strip of the
@@ -262,6 +265,16 @@ func (l *layoutBars) showMenu(from *barView, item *barItemView) {
 	menu.Send(sel("popUpMenuPositioningItem:atLocation:inView:"), id(0), point{0, h + 4}, item.view)
 }
 
+func whiteSymbol(name string, pointSize float64) id {
+	img := symbol(name, pointSize)
+	if img == 0 {
+		return 0
+	}
+	white := class("NSColor").Send(sel("whiteColor"))
+	cfg := class("NSImageSymbolConfiguration").Send(sel("configurationWithHierarchicalColor:"), white)
+	return img.Send(sel("imageWithSymbolConfiguration:"), cfg)
+}
+
 func backdropImage(png []byte) id {
 	img := imageFromPNG(png)
 	if img == 0 {
@@ -311,6 +324,9 @@ func (p *Page) LayoutBars(bars []LayoutBar, backdrop []byte, onMove func(id stri
 			}
 			for _, it := range spec.Items {
 				img := imageFromPNG(it.Icon)
+				if it.Symbol != "" {
+					img = whiteSymbol(it.Symbol, 14)
+				}
 				if img == 0 {
 					img = class("NSImage").Send(sel("imageNamed:"), nsString("NSApplicationIcon"))
 				}

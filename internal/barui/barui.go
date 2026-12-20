@@ -6,6 +6,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"fyne.io/fyne/v2"
@@ -43,6 +44,7 @@ type Bar struct {
 	self       string
 	store      prefStore
 	hider      *menubar.Hider
+	system     *menubar.SystemHider
 	sections   *menubar.Sections
 	access     []byte
 	save       Saver
@@ -57,12 +59,14 @@ type Bar struct {
 }
 
 // New prepares menu bar hiding. self is this app's bundle ID, which is
-// never hidden. journal is where it remembers what it hid.
+// never hidden. journal is where it remembers what it hid; the system
+// items it hid go in a file beside it.
 func New(a fyne.App, self string, settings menubar.Settings, access []byte, journal string, save Saver) *Bar {
 	store := prefStore{domain: AllowListDomain()}
 	hider := menubar.NewHider(store, journal)
-	b := &Bar{app: a, self: self, store: store, hider: hider, access: access, save: save}
-	b.sections = menubar.NewSections(hider, settings)
+	system := menubar.NewSystemHider(controlCenterPrefs{}, strings.TrimSuffix(journal, ".json")+"-system.json")
+	b := &Bar{app: a, self: self, store: store, hider: hider, system: system, access: access, save: save}
+	b.sections = menubar.NewSections(b.split(), settings)
 	b.sections.Schedule = func(d time.Duration, fn func()) func() {
 		t := time.AfterFunc(d, func() { fyne.Do(fn) })
 		return func() { t.Stop() }
@@ -110,7 +114,7 @@ func (b *Bar) Stop() {
 	if b.monitor != nil {
 		b.monitor.Stop()
 	}
-	if _, err := b.hider.Apply(nil); err != nil {
+	if _, err := b.split().Apply(nil); err != nil {
 		log.Printf("menu bar: show all: %v", err)
 	}
 }
@@ -249,4 +253,18 @@ func (b *Bar) apps() ([]string, *menubar.AllowList) {
 		}
 	}
 	return ids, list
+}
+
+func (b *Bar) split() menubar.Split {
+	return menubar.Split{Apps: b.hider, System: b.system}
+}
+
+type controlCenterPrefs struct{}
+
+func (controlCenterPrefs) Int(key string) (int, bool) {
+	return macos.HostPrefInt(controlCenter, key)
+}
+
+func (controlCenterPrefs) SetInt(key string, value int, remove bool) error {
+	return macos.SetHostPrefInt(controlCenter, key, value, remove)
 }

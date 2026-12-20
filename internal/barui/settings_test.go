@@ -67,3 +67,11 @@ func TestSpacingLabels(t *testing.T) {
 		t.Error("every offset needs a name")
 	}
 }
+
+func TestLayoutBarsDrawSystemItemsAsSymbols(t *testing.T) {
+	bars := layoutBars([]appRow{{id: "com.apple.menuextra.wifi", name: "Wi-Fi", symbol: "wifi", running: true, section: menubar.ShowingHidden}})
+	items := bars[1].Items
+	if len(items) != 1 || items[0].Symbol != "wifi" {
+		t.Errorf("hidden bar items %+v", items)
+	}
+}
