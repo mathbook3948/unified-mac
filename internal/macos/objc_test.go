@@ -2,13 +2,8 @@ package macos
 
 import (
 	"os"
-	"runtime"
 	"testing"
 )
-
-func init() {
-	runtime.LockOSThread()
-}
 
 var mainThread = make(chan func())
 

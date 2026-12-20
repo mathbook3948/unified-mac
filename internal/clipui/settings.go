@@ -5,8 +5,6 @@ import (
 	"slices"
 	"strconv"
 
-	"fyne.io/fyne/v2"
-
 	"github.com/mathbook3948/unified-mac/internal/clipboard"
 	"github.com/mathbook3948/unified-mac/internal/config"
 	"github.com/mathbook3948/unified-mac/internal/macos"
@@ -77,7 +75,7 @@ func sizeLabel(n int) string {
 }
 
 func (p *pane) change(edit func(*clipboard.Settings)) {
-	go fyne.Do(func() {
+	macos.Do(func() {
 		s := p.clip.settings
 		edit(&s)
 		p.err = p.clip.SetSettings(s)
@@ -89,7 +87,7 @@ func (p *pane) change(edit func(*clipboard.Settings)) {
 }
 
 func (p *pane) clear() {
-	go fyne.Do(func() {
+	macos.Do(func() {
 		answer := macos.Ask("기록을 지울까요?", "고정하지 않은 기록을 모두 지워요. 되돌릴 수 없어요.", "지우기", "취소")
 		if answer == 0 {
 			p.clip.drop(p.clip.history.Clear())
@@ -125,7 +123,7 @@ func (p *pane) build(pg *macos.Page) macos.View {
 				}
 			})),
 			pg.Row("저장된 항목 "+sizeLabel(len(p.clip.history.Items())), pg.HStack(8,
-				pg.Button("기록 열기", false, func() { go fyne.Do(p.clip.Open) }),
+				pg.Button("기록 열기", false, func() { macos.Do(p.clip.Open) }),
 				pg.Button("기록 지우기…", false, p.clear),
 			)),
 		),

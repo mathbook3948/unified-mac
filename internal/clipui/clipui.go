@@ -7,8 +7,6 @@ import (
 	"math/rand/v2"
 	"time"
 
-	"fyne.io/fyne/v2"
-
 	"github.com/mathbook3948/unified-mac/internal/clipboard"
 	"github.com/mathbook3948/unified-mac/internal/macos"
 )
@@ -22,7 +20,6 @@ const (
 // Clipboard records copies and shows the history popup. OnSettings runs
 // when the popup asks for the clipboard settings.
 type Clipboard struct {
-	app        fyne.App
 	settings   clipboard.Settings
 	rules      clipboard.Rules
 	history    *clipboard.History
@@ -37,7 +34,7 @@ type Clipboard struct {
 }
 
 // New loads the history from store.
-func New(app fyne.App, settings clipboard.Settings, store clipboard.Store) (*Clipboard, error) {
+func New(settings clipboard.Settings, store clipboard.Store) (*Clipboard, error) {
 	rules, err := settings.Rules()
 	if err != nil {
 		return nil, err
@@ -48,7 +45,6 @@ func New(app fyne.App, settings clipboard.Settings, store clipboard.Store) (*Cli
 	}
 	pick := func(free []byte) byte { return free[rand.IntN(len(free))] }
 	return &Clipboard{
-		app:      app,
 		settings: settings,
 		rules:    rules,
 		history:  clipboard.NewHistory(settings.Size, items, pick),
@@ -62,7 +58,7 @@ func (c *Clipboard) Start() error {
 	c.lastChange = macos.PasteboardChangeCount()
 	go func() {
 		for range time.Tick(checkInterval) {
-			fyne.Do(c.check)
+			macos.Do(c.check)
 		}
 	}()
 	var err error
