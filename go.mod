@@ -5,6 +5,7 @@ go 1.27.5
 require (
 	fyne.io/fyne/v2 v2.8.5
 	github.com/ebitengine/purego v0.11.3
+	howett.net/plist v1.0.1
 )
 
 require (

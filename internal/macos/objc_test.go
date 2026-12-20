@@ -8,8 +8,6 @@ import (
 	"github.com/ebitengine/purego/objc"
 )
 
-const utf8Encoding = 4
-
 func init() {
 	runtime.LockOSThread()
 }
@@ -36,13 +34,6 @@ func onMain(fn func()) {
 		withPool(fn)
 	}
 	<-done
-}
-
-func goString(ns id) string {
-	n := objc.Send[uint](ns, sel("lengthOfBytesUsingEncoding:"), utf8Encoding)
-	buf := make([]byte, n+1)
-	objc.Send[bool](ns, sel("getCString:maxLength:encoding:"), &buf[0], uint(len(buf)), utf8Encoding)
-	return string(buf[:n])
 }
 
 func retainCount(obj id) uint {

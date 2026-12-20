@@ -1,0 +1,245 @@
+// Package barui puts menu bar hiding on screen: the toggle icon, showing on
+// hover and scroll, and the window that sorts apps into sections.
+package barui
+
+import (
+	"log"
+	"os"
+	"path/filepath"
+	"time"
+
+	"fyne.io/fyne/v2"
+
+	"github.com/mathbook3948/unified-mac/internal/macos"
+	"github.com/mathbook3948/unified-mac/internal/menubar"
+)
+
+const (
+	reapplyEvery = 5 * time.Second
+	hoverDelay   = 300 * time.Millisecond
+	leaveDelay   = time.Second
+)
+
+// AllowListDomain is Control Center's app list file, without ".plist".
+func AllowListDomain() string {
+	home, _ := os.UserHomeDir()
+	return filepath.Join(home, "Library/Group Containers/group.com.apple.controlcenter/Library/Preferences/group.com.apple.controlcenter")
+}
+
+type prefStore struct{ domain string }
+
+func (s prefStore) Read() ([]byte, error) { return macos.PrefData(s.domain, menubar.AllowListKey) }
+
+func (s prefStore) Write(data []byte) error {
+	return macos.SetPrefData(s.domain, menubar.AllowListKey, data)
+}
+
+// Saver keeps the settings and the access grant between launches.
+type Saver func(settings menubar.Settings, access []byte)
+
+// Bar is menu bar hiding with its icon and settings window.
+type Bar struct {
+	app      fyne.App
+	self     string
+	store    prefStore
+	hider    *menubar.Hider
+	sections *menubar.Sections
+	access   []byte
+	save     Saver
+	icon     *macos.StatusItem
+	monitor  *macos.Monitor
+	ticker   *time.Ticker
+	window   *settingsWindow
+	hovered  bool
+	pending  *time.Timer
+}
+
+// New prepares menu bar hiding. self is this app's bundle ID, which is
+// never hidden. journal is where it remembers what it hid.
+func New(a fyne.App, self string, settings menubar.Settings, access []byte, journal string, save Saver) *Bar {
+	store := prefStore{domain: AllowListDomain()}
+	hider := menubar.NewHider(store, journal)
+	b := &Bar{app: a, self: self, store: store, hider: hider, access: access, save: save}
+	b.sections = menubar.NewSections(hider, settings)
+	b.sections.Schedule = func(d time.Duration, fn func()) func() {
+		t := time.AfterFunc(d, func() { fyne.Do(fn) })
+		return func() { t.Stop() }
+	}
+	b.sections.OnChange = func(menubar.Section) { b.refreshIcon() }
+	b.sections.OnError = func(err error) { log.Printf("menu bar: %v", err) }
+	return b
+}
+
+// HasAccess reports whether the app list can be read.
+func (b *Bar) HasAccess() bool {
+	_, err := b.store.Read()
+	return err == nil
+}
+
+// Start adds the icon and hides what the settings hide. It must run on the
+// main thread.
+func (b *Bar) Start() {
+	if len(b.access) > 0 {
+		if err := macos.OpenBookmark(b.access); err != nil {
+			log.Printf("menu bar: renew access: %v", err)
+		}
+	}
+	b.icon = macos.NewStatusItem("UnifiedMacSections")
+	b.icon.SetAction(b.clicked)
+	b.monitor = macos.WatchMouse(b.mouseMoved, b.scrolled)
+	if b.HasAccess() {
+		b.sections.Apply()
+	}
+	b.refreshIcon()
+	b.ticker = time.NewTicker(reapplyEvery)
+	go func() {
+		for range b.ticker.C {
+			fyne.Do(b.reapply)
+		}
+	}()
+}
+
+// Stop shows everything it hid. It must run on the main thread.
+func (b *Bar) Stop() {
+	if b.ticker != nil {
+		b.ticker.Stop()
+	}
+	if b.monitor != nil {
+		b.monitor.Stop()
+	}
+	if _, err := b.hider.Apply(nil); err != nil {
+		log.Printf("menu bar: show all: %v", err)
+	}
+}
+
+func (b *Bar) reapply() {
+	if b.sections.Showing() != menubar.ShowingAll && b.HasAccess() {
+		b.sections.Apply()
+	}
+}
+
+func (b *Bar) refreshIcon() {
+	if b.icon == nil {
+		return
+	}
+	switch {
+	case !b.HasAccess():
+		b.icon.SetSymbol("exclamationmark.triangle", "메뉴 막대 정리: 접근 허용 필요")
+	case b.sections.Showing() == menubar.ShowingVisible:
+		b.icon.SetSymbol("chevron.left", "숨긴 항목 보기")
+	default:
+		b.icon.SetSymbol("chevron.right", "숨기기")
+	}
+}
+
+func (b *Bar) clicked(right bool) {
+	if right || !b.HasAccess() {
+		b.OpenSettings()
+		return
+	}
+	b.hovered = false
+	b.sections.Toggle(macos.OptionKeyDown())
+}
+
+// ShowHidden toggles the hidden section, as clicking the icon does.
+func (b *Bar) ShowHidden() {
+	b.sections.Toggle(false)
+}
+
+func (b *Bar) mouseMoved() {
+	if !b.sections.Settings().ShowOnHover {
+		return
+	}
+	in := macos.MouseInMenuBar()
+	showing := b.sections.Showing() != menubar.ShowingVisible
+	switch {
+	case in && !showing:
+		b.after(hoverDelay, func() {
+			if macos.MouseInMenuBar() && b.sections.Showing() == menubar.ShowingVisible {
+				b.hovered = true
+				b.sections.Show(menubar.ShowingHidden)
+			}
+		})
+	case !in && showing && b.hovered:
+		b.after(leaveDelay, func() {
+			if b.hovered && !macos.MouseInMenuBar() {
+				b.hovered = false
+				b.sections.Hide()
+			}
+		})
+	default:
+		b.cancelPending()
+	}
+}
+
+func (b *Bar) scrolled(dy float64) {
+	if !b.sections.Settings().ShowOnScroll || dy == 0 || !macos.MouseInMenuBar() {
+		return
+	}
+	if dy > 0 && b.sections.Showing() == menubar.ShowingVisible {
+		b.sections.Show(menubar.ShowingHidden)
+	} else if dy < 0 && b.sections.Showing() != menubar.ShowingVisible {
+		b.sections.Hide()
+	}
+}
+
+func (b *Bar) after(d time.Duration, fn func()) {
+	if b.pending != nil {
+		return
+	}
+	b.pending = time.AfterFunc(d, func() {
+		fyne.Do(func() {
+			b.pending = nil
+			fn()
+		})
+	})
+}
+
+func (b *Bar) cancelPending() {
+	if b.pending != nil {
+		b.pending.Stop()
+		b.pending = nil
+	}
+}
+
+func (b *Bar) grantAccess() bool {
+	bookmark, ok := macos.PickFile(AllowListDomain()+".plist",
+		"메뉴 막대 항목을 숨기려면 “group.com.apple.controlcenter.plist”를 선택하세요. UnifiedMac은 이 파일 하나에만 접근해요. 시스템 설정 › 메뉴 막대 › 메뉴 막대에 허용 스위치와 같은 곳이에요.",
+		"허용")
+	if !ok {
+		return false
+	}
+	if bookmark != nil {
+		b.access = bookmark
+	}
+	b.save(b.sections.Settings(), b.access)
+	if b.HasAccess() {
+		b.sections.Apply()
+	}
+	b.refreshIcon()
+	return b.HasAccess()
+}
+
+func (b *Bar) setSettings(s menubar.Settings) {
+	b.sections.SetSettings(s)
+	b.save(s, b.access)
+}
+
+func (b *Bar) apps() ([]string, *menubar.AllowList) {
+	data, err := b.store.Read()
+	if err != nil {
+		return nil, nil
+	}
+	list, err := menubar.ParseAllowList(data)
+	if err != nil {
+		log.Printf("menu bar: %v", err)
+		return nil, nil
+	}
+	var ids []string
+	for _, id := range list.Apps() {
+		if id != b.self {
+			ids = append(ids, id)
+		}
+	}
+	return ids, list
+}
