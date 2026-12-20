@@ -3,6 +3,7 @@ package clipboard
 import (
 	"fmt"
 	"regexp"
+	"slices"
 )
 
 // Settings are the clipboard options, with Maccy's defaults.
@@ -23,7 +24,7 @@ func DefaultSettings() Settings {
 		Size:          200,
 		Hotkey:        "shift+command+c",
 		IgnoredApps:   []string{},
-		IgnoredTypes:  DefaultIgnoredTypes,
+		IgnoredTypes:  slices.Clone(DefaultIgnoredTypes),
 		IgnoreRegexps: []string{},
 	}
 }
