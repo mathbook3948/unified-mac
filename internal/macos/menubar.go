@@ -1,6 +1,8 @@
 package macos
 
 import (
+	"strings"
+
 	"github.com/ebitengine/purego/objc"
 )
 
@@ -117,40 +119,61 @@ func (m *Monitor) Stop() {
 	m.monitors, m.blocks = nil, nil
 }
 
-// AppInfo is how an installed app shows in Finder.
+// AppInfo is how an app shows in Finder or, for a helper that is not in a
+// folder macOS indexes, how it shows while running.
 type AppInfo struct {
-	Name string
-	Icon []byte
+	Name    string
+	Icon    []byte
+	Running bool
 }
 
-// LookUpApp finds the app with bundleID and returns its name and a PNG of
-// its icon at about px pixels. ok is false when no such app is installed.
+// LookUpApp finds the app with bundleID, installed or running, and returns
+// its name and a PNG of its icon at about px pixels. ok is false when it is
+// neither.
 func LookUpApp(bundleID string, px int) (info AppInfo, ok bool) {
 	withPool(func() {
 		ws := class("NSWorkspace").Send(sel("sharedWorkspace"))
-		url := ws.Send(sel("URLForApplicationWithBundleIdentifier:"), nsString(bundleID))
-		if url == 0 {
+		running := class("NSRunningApplication").Send(sel("runningApplicationsWithBundleIdentifier:"), nsString(bundleID))
+		var app id
+		if objc.Send[uint](running, sel("count")) > 0 {
+			app = running.Send(sel("objectAtIndex:"), 0)
+			info.Running = true
+		}
+		var img id
+		if url := ws.Send(sel("URLForApplicationWithBundleIdentifier:"), nsString(bundleID)); url != 0 {
+			path := url.Send(sel("path"))
+			info.Name = strings.TrimSuffix(goString(class("NSFileManager").Send(sel("defaultManager")).Send(sel("displayNameAtPath:"), path)), ".app")
+			img = ws.Send(sel("iconForFile:"), path)
+		} else if app != 0 {
+			if name := app.Send(sel("localizedName")); name != 0 {
+				info.Name = goString(name)
+			}
+			img = app.Send(sel("icon"))
+		}
+		if info.Name == "" {
 			return
 		}
-		path := url.Send(sel("path"))
 		ok = true
-		info.Name = goString(class("NSFileManager").Send(sel("defaultManager")).Send(sel("displayNameAtPath:"), path))
-		if n := len(info.Name); n > 4 && info.Name[n-4:] == ".app" {
-			info.Name = info.Name[:n-4]
-		}
-		img := ws.Send(sel("iconForFile:"), path)
-		want := rect{W: float64(px), H: float64(px)}
-		cg := img.Send(sel("CGImageForProposedRect:context:hints:"), &want, id(0), id(0))
-		if cg == 0 {
-			return
-		}
-		rep := class("NSBitmapImageRep").Send(sel("alloc")).Send(sel("initWithCGImage:"), cg).Send(sel("autorelease"))
-		png := rep.Send(sel("representationUsingType:properties:"), imageFilePNG, class("NSDictionary").Send(sel("dictionary")))
-		if png != 0 {
-			info.Icon = goBytes(png)
-		}
+		info.Icon = pngOf(img, px)
 	})
 	return info, ok
+}
+
+func pngOf(img id, px int) []byte {
+	if img == 0 {
+		return nil
+	}
+	want := rect{W: float64(px), H: float64(px)}
+	cg := img.Send(sel("CGImageForProposedRect:context:hints:"), &want, id(0), id(0))
+	if cg == 0 {
+		return nil
+	}
+	rep := class("NSBitmapImageRep").Send(sel("alloc")).Send(sel("initWithCGImage:"), cg).Send(sel("autorelease"))
+	png := rep.Send(sel("representationUsingType:properties:"), imageFilePNG, class("NSDictionary").Send(sel("dictionary")))
+	if png == 0 {
+		return nil
+	}
+	return goBytes(png)
 }
 
 // BringToFront makes this app active, so a window it shows comes to the
