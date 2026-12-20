@@ -6,6 +6,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"fyne.io/fyne/v2"
@@ -43,6 +44,7 @@ type Bar struct {
 	self       string
 	store      prefStore
 	hider      *menubar.Hider
+	system     *menubar.SystemHider
 	sections   *menubar.Sections
 	access     []byte
 	save       Saver
@@ -57,12 +59,14 @@ type Bar struct {
 }
 
 // New prepares menu bar hiding. self is this app's bundle ID, which is
-// never hidden. journal is where it remembers what it hid.
+// never hidden. journal is where it remembers what it hid; the system
+// items it hid go in a file beside it.
 func New(a fyne.App, self string, settings menubar.Settings, access []byte, journal string, save Saver) *Bar {
 	store := prefStore{domain: AllowListDomain()}
 	hider := menubar.NewHider(store, journal)
-	b := &Bar{app: a, self: self, store: store, hider: hider, access: access, save: save}
-	b.sections = menubar.NewSections(hider, settings)
+	system := menubar.NewSystemHider(controlCenterPrefs{}, strings.TrimSuffix(journal, ".json")+"-system.json")
+	b := &Bar{app: a, self: self, store: store, hider: hider, system: system, access: access, save: save}
+	b.sections = menubar.NewSections(b, settings)
 	b.sections.Schedule = func(d time.Duration, fn func()) func() {
 		t := time.AfterFunc(d, func() { fyne.Do(fn) })
 		return func() { t.Stop() }
@@ -89,9 +93,7 @@ func (b *Bar) Start() {
 	b.icon = macos.NewStatusItem("UnifiedMacSections")
 	b.icon.SetAction(b.clicked)
 	b.monitor = macos.WatchMouse(b.mouseMoved, b.scrolled)
-	if b.HasAccess() {
-		b.sections.Apply()
-	}
+	b.sections.Apply()
 	b.refreshIcon()
 	b.registerHotkeys()
 	b.ticker = time.NewTicker(reapplyEvery)
@@ -110,13 +112,13 @@ func (b *Bar) Stop() {
 	if b.monitor != nil {
 		b.monitor.Stop()
 	}
-	if _, err := b.hider.Apply(nil); err != nil {
+	if _, err := b.Apply(nil); err != nil {
 		log.Printf("menu bar: show all: %v", err)
 	}
 }
 
 func (b *Bar) reapply() {
-	if b.sections.Showing() != menubar.ShowingAll && b.HasAccess() {
+	if b.sections.Showing() != menubar.ShowingAll {
 		b.sections.Apply()
 	}
 }
@@ -125,18 +127,15 @@ func (b *Bar) refreshIcon() {
 	if b.icon == nil {
 		return
 	}
-	switch {
-	case !b.HasAccess():
-		b.icon.SetSymbol("exclamationmark.triangle", "메뉴 막대 정리: 접근 허용 필요")
-	case b.sections.Showing() == menubar.ShowingVisible:
+	if b.sections.Showing() == menubar.ShowingVisible {
 		b.icon.SetSymbol("chevron.left", "숨긴 항목 보기")
-	default:
+	} else {
 		b.icon.SetSymbol("chevron.right", "숨기기")
 	}
 }
 
 func (b *Bar) clicked(right bool) {
-	if right || !b.HasAccess() {
+	if right {
 		b.OpenSettings()
 		return
 	}
@@ -216,10 +215,7 @@ func (b *Bar) grantAccess() bool {
 		b.access = bookmark
 	}
 	b.save(b.sections.Settings(), b.access)
-	if b.HasAccess() {
-		b.sections.Apply()
-	}
-	b.refreshIcon()
+	b.sections.Apply()
 	return b.HasAccess()
 }
 
@@ -249,4 +245,23 @@ func (b *Bar) apps() ([]string, *menubar.AllowList) {
 		}
 	}
 	return ids, list
+}
+
+// Apply hides exactly the apps and Apple items in hide. Without access to
+// the app list it hides only the Apple items, which need no access.
+func (b *Bar) Apply(hide []string) ([]string, error) {
+	if !b.HasAccess() {
+		return b.system.Apply(hide)
+	}
+	return menubar.Split{Apps: b.hider, System: b.system}.Apply(hide)
+}
+
+type controlCenterPrefs struct{}
+
+func (controlCenterPrefs) Int(key string) (int, bool) {
+	return macos.HostPrefInt(controlCenter, key)
+}
+
+func (controlCenterPrefs) SetInt(key string, value int, remove bool) error {
+	return macos.SetHostPrefInt(controlCenter, key, value, remove)
 }

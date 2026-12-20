@@ -54,6 +54,7 @@ type appRow struct {
 	id      string
 	name    string
 	icon    []byte
+	symbol  string
 	running bool
 	off     bool
 	section menubar.Section
@@ -70,7 +71,7 @@ func layoutBars(rows []appRow) []macos.LayoutBar {
 		bars[i] = macos.LayoutBar{Title: s.title, Hint: s.hint, Move: s.move}
 		for _, r := range shown {
 			if r.section == s.id {
-				bars[i].Items = append(bars[i].Items, macos.BarItem{ID: r.id, Name: r.name, Icon: r.icon})
+				bars[i].Items = append(bars[i].Items, macos.BarItem{ID: r.id, Name: r.name, Icon: r.icon, Symbol: r.symbol})
 			}
 		}
 		bars[i].Count = strconv.Itoa(len(bars[i].Items)) + "개"
@@ -129,23 +130,24 @@ func (s *settingsWindow) grant() {
 }
 
 func (s *settingsWindow) layout(p *macos.Page) macos.View {
-	if !s.bar.HasAccess() {
-		return p.VStack(16, p.Group(p.Inset(p.VStack(10,
-			p.HStack(6, p.Symbol("exclamationmark.triangle.fill", 14, "systemOrangeColor"), p.Label("메뉴 막대 항목을 숨기려면 허용이 필요해요", macos.TextHeadline)),
-			p.Label("macOS 27은 메뉴 막대 항목을 앱 단위로 숨겨요. 시스템 설정 › 메뉴 막대의 “메뉴 막대에 허용” 스위치와 같은 방법이라, 그 스위치가 저장된 파일 하나에만 접근하면 돼요. 파일 선택을 누르고 group.com.apple.controlcenter.plist를 고른 뒤 허용을 눌러요.", macos.TextFootnote),
-			p.Button("파일 선택…", true, s.grant),
-		), 14, 14, 14, 14).Fill()))
-	}
 	move := func(id string, to int) {
 		later(func() {
 			s.bar.setSettings(s.bar.sections.Settings().Move(id, sections[to].id))
 			s.refresh()
 		})
 	}
-	return p.VStack(12,
+	var views []macos.View
+	if !s.bar.HasAccess() {
+		views = append(views, p.Group(p.Inset(p.VStack(10,
+			p.HStack(6, p.Symbol("exclamationmark.triangle.fill", 14, "systemOrangeColor"), p.Label("앱 항목을 숨기려면 허용이 필요해요", macos.TextHeadline)),
+			p.Label("macOS 항목은 지금도 옮길 수 있어요. 앱 항목은 macOS 27이 앱 단위로 숨겨서, 시스템 설정 › 메뉴 막대의 “메뉴 막대에 허용” 스위치가 저장된 파일 하나에 접근해야 해요. 파일 선택을 누르고 group.com.apple.controlcenter.plist를 고른 뒤 허용을 눌러요.", macos.TextFootnote),
+			p.Button("파일 선택…", true, s.grant),
+		), 14, 14, 14, 14).Fill()))
+	}
+	return p.VStack(12, append(views,
 		p.LayoutBars(layoutBars(s.rows()), s.backdrop, move),
-		p.Label("아이콘을 끌어서 다른 구역으로 옮기거나, 아이콘을 클릭해서 옮길 구역을 골라요. 지금 실행 중이고 메뉴 막대에 항목을 둔 앱만 보여요.", macos.TextFootnote),
-	)
+		p.Label("아이콘을 끌어서 다른 구역으로 옮기거나, 아이콘을 클릭해서 옮길 구역을 골라요. 지금 실행 중이고 메뉴 막대에 항목을 둔 앱과, 시스템 설정 › 메뉴 막대에서 켜 둔 macOS 항목이 보여요. 시계와 제어 센터는 숨길 수 없어요.", macos.TextFootnote),
+	)...)
 }
 
 func (s *settingsWindow) general(p *macos.Page) macos.View {
@@ -201,9 +203,6 @@ func (s *settingsWindow) general(p *macos.Page) macos.View {
 
 func (s *settingsWindow) rows() []appRow {
 	ids, list := s.bar.apps()
-	if list == nil {
-		return nil
-	}
 	hiddenByUs := s.bar.hider.Hidden()
 	settings := s.bar.sections.Settings()
 	rows := make([]appRow, 0, len(ids))
@@ -224,6 +223,15 @@ func (s *settingsWindow) rows() []appRow {
 			running: info.Running,
 			off:     !allowed && !slices.Contains(hiddenByUs, id),
 			section: settings.SectionOf(id),
+		})
+	}
+	for _, item := range s.bar.system.Present() {
+		rows = append(rows, appRow{
+			id:      item.ID,
+			name:    item.Name,
+			symbol:  item.Symbol,
+			running: true,
+			section: settings.SectionOf(item.ID),
 		})
 	}
 	return rows

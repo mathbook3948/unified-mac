@@ -9,6 +9,7 @@ import (
 	"fyne.io/fyne/v2"
 
 	"github.com/mathbook3948/unified-mac/internal/macos"
+	"github.com/mathbook3948/unified-mac/internal/menubar"
 )
 
 const (
@@ -49,7 +50,7 @@ func writeSpacing(offset int) error {
 
 func (s *settingsWindow) runningMenuBarApps() (ids, names []string) {
 	for _, r := range s.rows() {
-		if r.running {
+		if r.running && !menubar.IsSystem(r.id) {
 			ids = append(ids, r.id)
 			names = append(names, r.name)
 		}
