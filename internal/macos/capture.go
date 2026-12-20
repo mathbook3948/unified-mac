@@ -181,7 +181,7 @@ func captureMenuBarItems(items map[string][]Frame) (map[string][]byte, error) {
 		withPool(func() {
 			f := objc.Send[rect](window, sel("frame"))
 			bar = Frame{X: f.X, Y: f.Y, W: f.W, H: f.H}
-			scale = objc.Send[float64](class("NSScreen").Send(sel("mainScreen")), sel("backingScaleFactor"))
+			scale = objc.Send[float64](class("NSScreen").Send(sel("screens")).Send(sel("firstObject")), sel("backingScaleFactor"))
 			filter := class("SCContentFilter").Send(sel("alloc")).Send(sel("initWithDisplay:includingWindows:"), display, class("NSArray").Send(sel("arrayWithObject:"), window)).Send(sel("autorelease"))
 			cfg := class("SCStreamConfiguration").Send(sel("new")).Send(sel("autorelease"))
 			cfg.Send(sel("setSourceRect:"), rect{W: bar.W, H: bar.H})
