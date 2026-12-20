@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1f7a5a"/>
+      <stop offset="1" stop-color="#0f4c3a"/>
+    </linearGradient>
+    <filter id="icon-shadow" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-opacity=".28"/>
+    </filter>
+    <filter id="knob-shadow" x="-50%" y="-50%" width="200%" height="200%">
+      <feDropShadow dx="0" dy="14" stdDeviation="18" flood-opacity=".3"/>
+    </filter>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)" filter="url(#icon-shadow)"/>
+  <rect x="232" y="382" width="560" height="260" rx="130" fill="#fff" fill-opacity=".165"/>
+  <circle cx="662" cy="512" r="104" fill="#fff" filter="url(#knob-shadow)"/>
+</svg>

@@ -18,8 +18,9 @@ run = [
 [tasks.app]
 description = "Build build/UnifiedMac.app"
 run = [
-  "mkdir -p build/UnifiedMac.app/Contents/MacOS",
+  "mkdir -p build/UnifiedMac.app/Contents/MacOS build/UnifiedMac.app/Contents/Resources",
   "cp cmd/unifiedmac/Info.plist build/UnifiedMac.app/Contents/Info.plist",
+  "cp cmd/unifiedmac/icon/AppIcon.icns build/UnifiedMac.app/Contents/Resources/AppIcon.icns",
   "go build -o build/UnifiedMac.app/Contents/MacOS/UnifiedMac ./cmd/unifiedmac",
   "codesign --force --sign - -r='designated => identifier \"io.github.mathbook3948.unifiedmac\"' build/UnifiedMac.app",
 ]

@@ -20,11 +20,14 @@ func NewStatusItem(autosaveName string) *StatusItem {
 	return s
 }
 
-// SetSymbol shows an SF Symbol as the item's icon.
-func (s *StatusItem) SetSymbol(name, description string) {
+// SetImage shows a PNG as the item's icon, w by h points, drawn in the
+// menu bar's text color.
+func (s *StatusItem) SetImage(png []byte, w, h float64, description string) {
 	withPool(func() {
-		img := class("NSImage").Send(sel("imageWithSystemSymbolName:accessibilityDescription:"), nsString(name), nsString(description))
+		img := imageFromPNG(png)
+		img.Send(sel("setSize:"), size{w, h})
 		img.Send(sel("setTemplate:"), true)
+		img.Send(sel("setAccessibilityDescription:"), nsString(description))
 		s.id.Send(sel("button")).Send(sel("setImage:"), img)
 	})
 }

@@ -1,6 +1,7 @@
 package main
 
 import (
+	_ "embed"
 	"log"
 	"os"
 	"path/filepath"
@@ -103,6 +104,9 @@ func (m *menuBar) toggleAwake() {
 	})
 }
 
+//go:embed icon/MenuBarIcon.png
+var menuBarIcon []byte
+
 func main() {
 	cfg := loadConfig()
 	a := app.NewWithID(appID)
@@ -120,7 +124,7 @@ func main() {
 	a.Lifecycle().SetOnStarted(func() {
 		macos.SetAccessory()
 		m.icon = macos.NewStatusItem("UnifiedMac")
-		m.icon.SetSymbol("square.grid.2x2", "UnifiedMac")
+		m.icon.SetImage(menuBarIcon, 22, 16, "UnifiedMac")
 		m.popover = macos.NewPopover()
 		m.icon.SetAction(func(bool) { m.toggleDashboard() })
 		if err := keymap.Apply(cfg.Keyboards); err != nil {
