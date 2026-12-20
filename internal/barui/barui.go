@@ -57,6 +57,7 @@ type Bar struct {
 	pending    *time.Timer
 	hotkeys    []*macos.Hotkey
 	hotkeyErrs map[int]error
+	appInfo    map[string]macos.AppInfo
 }
 
 // New prepares menu bar hiding. self is this app's bundle ID, which is
@@ -137,7 +138,7 @@ func (b *Bar) refreshIcon() {
 
 func (b *Bar) clicked(right bool) {
 	if right {
-		b.OpenSettings()
+		b.openList()
 		return
 	}
 	b.hovered = false
@@ -259,7 +260,7 @@ func (b *Bar) setSettings(s menubar.Settings) {
 	old := b.sections.Settings()
 	b.sections.SetSettings(s)
 	b.save(s, b.access)
-	if old.HiddenKey != s.HiddenKey || old.AllKey != s.AllKey {
+	if old.HiddenKey != s.HiddenKey || old.AllKey != s.AllKey || old.ListKey != s.ListKey {
 		b.registerHotkeys()
 	}
 }

@@ -15,6 +15,7 @@ type Settings struct {
 	ShowOnClick  bool     `json:"showOnClick,omitempty"`
 	HiddenKey    string   `json:"hiddenShortcut,omitempty"`
 	AllKey       string   `json:"allShortcut,omitempty"`
+	ListKey      string   `json:"listShortcut,omitempty"`
 }
 
 // DefaultSettings hides nothing and hides shown items again after 15

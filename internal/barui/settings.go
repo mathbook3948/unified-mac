@@ -196,7 +196,7 @@ func (s *settingsWindow) general(p *macos.Page) macos.View {
 		p.Group(
 			p.Row("클릭", p.Label("숨긴 항목 보이기·숨기기", macos.TextSecondary)),
 			p.Row("⌥ 클릭", p.Label("항상 숨긴 항목까지 보이기", macos.TextSecondary)),
-			p.Row("오른쪽 클릭", p.Label("이 창 열기", macos.TextSecondary)),
+			p.Row("오른쪽 클릭", p.Label("숨긴 항목 목록 열기", macos.TextSecondary)),
 		),
 		p.Space(12),
 		p.Label("권한", macos.TextHeadline),
@@ -244,7 +244,7 @@ func (s *settingsWindow) shortcuts(p *macos.Page) macos.View {
 	st := s.bar.sections.Settings()
 	var rows []macos.View
 	var errs []macos.View
-	for i, sc := range shortcuts {
+	for i, sc := range shortcuts() {
 		rows = append(rows, p.Row(sc.title, p.ShortcutRecorder(sc.get(st), "기록하려면 클릭", "키를 누르세요…", func(key string) {
 			later(func() {
 				st := s.bar.sections.Settings()
