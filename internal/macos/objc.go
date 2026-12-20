@@ -5,6 +5,7 @@
 package macos
 
 import (
+	"runtime"
 	"sync"
 
 	"github.com/ebitengine/purego"
@@ -42,6 +43,8 @@ var loadFrameworks = sync.OnceFunc(func() {
 
 func withPool(fn func()) {
 	loadFrameworks()
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
 	pool := autoreleasePoolPush()
 	defer autoreleasePoolPop(pool)
 	fn()
