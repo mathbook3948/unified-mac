@@ -13,7 +13,10 @@ import (
 
 type id = objc.ID
 
-const activationPolicyAccessory = 1
+const (
+	activationPolicyAccessory = 1
+	utf8Encoding              = 4
+)
 
 var (
 	autoreleasePoolPush func() uintptr
@@ -61,6 +64,20 @@ func class(name string) id {
 
 func nsString(s string) id {
 	return class("NSString").Send(sel("stringWithUTF8String:"), s)
+}
+
+func goString(ns id) string {
+	return string(goBytes(ns.Send(sel("dataUsingEncoding:"), utf8Encoding)))
+}
+
+func goBytes(data id) []byte {
+	n := objc.Send[uint](data, sel("length"))
+	if n == 0 {
+		return []byte{}
+	}
+	buf := make([]byte, n)
+	data.Send(sel("getBytes:length:"), &buf[0], n)
+	return buf
 }
 
 // SetAccessory runs the app as a menu bar app, with no Dock icon.

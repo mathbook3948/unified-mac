@@ -4,10 +4,7 @@ import (
 	"github.com/ebitengine/purego/objc"
 )
 
-const (
-	pasteboardTypeFileURL = "public.file-url"
-	utf8Encoding          = 4
-)
+const pasteboardTypeFileURL = "public.file-url"
 
 // PasteboardContent is one type of data on the pasteboard.
 type PasteboardContent struct {
@@ -86,20 +83,6 @@ func writePasteboard(pb id, contents []PasteboardContent) int {
 
 func newPasteboardItem() id {
 	return class("NSPasteboardItem").Send(sel("alloc")).Send(sel("init")).Send(sel("autorelease"))
-}
-
-func goString(ns id) string {
-	return string(goBytes(ns.Send(sel("dataUsingEncoding:"), utf8Encoding)))
-}
-
-func goBytes(data id) []byte {
-	n := objc.Send[uint](data, sel("length"))
-	if n == 0 {
-		return []byte{}
-	}
-	buf := make([]byte, n)
-	data.Send(sel("getBytes:length:"), &buf[0], n)
-	return buf
 }
 
 func nsData(b []byte) id {
