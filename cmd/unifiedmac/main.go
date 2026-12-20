@@ -73,11 +73,12 @@ type menuBar struct {
 	bar      *barui.Bar
 	settings *settingsui.Window
 	popover  *macos.Popover
+	shown    dashboardViews
 }
 
 func (m *menuBar) refresh() {
 	if m.popover.Shown() {
-		m.showDashboard()
+		m.shown.update(m.awake)
 	}
 }
 

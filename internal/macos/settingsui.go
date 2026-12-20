@@ -134,6 +134,15 @@ func adopt(v id) View {
 	return View{id: noAutoresize(v)}
 }
 
+// SetOn turns a Switch on or off without running what it runs when clicked.
+func (v View) SetOn(on bool) {
+	state := 0
+	if on {
+		state = controlStateOn
+	}
+	withPool(func() { v.id.Send(sel("setState:"), state) })
+}
+
 // Fill makes v as wide as the stack it is put in.
 func (v View) Fill() View {
 	v.fill = true

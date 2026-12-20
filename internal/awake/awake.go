@@ -5,7 +5,6 @@ package awake
 import (
 	"fmt"
 	"sync"
-	"time"
 
 	"github.com/ebitengine/purego"
 )
@@ -45,7 +44,6 @@ var loadIOKit = sync.OnceValue(func() error {
 
 // Session keeps the Mac awake until Stop.
 type Session struct {
-	Started   time.Time
 	assertion uint32
 }
 
@@ -59,7 +57,7 @@ func Start() (*Session, error) {
 	name := cfString(AssertionName)
 	defer iokit.cfRelease(name)
 
-	s := Session{Started: time.Now()}
+	var s Session
 	if ret := iokit.createWithName(kind, assertionLevelOn, name, &s.assertion); ret != ioReturnSuccess {
 		return nil, fmt.Errorf("IOPMAssertionCreateWithName: IOReturn 0x%x", uint32(ret))
 	}

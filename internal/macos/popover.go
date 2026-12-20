@@ -7,6 +7,8 @@ import (
 	"github.com/ebitengine/purego/objc"
 )
 
+const eventMaskMouseDowns = 1<<1 | 1<<3 | 1<<25
+
 const (
 	popoverBehaviorTransient = 1
 	rectEdgeMinY             = 1
@@ -29,6 +31,7 @@ type Popover struct {
 	id       id
 	page     *Page
 	monitor  id
+	outside  id
 	keys     map[string]func()
 	closedAt time.Time
 }
@@ -104,6 +107,7 @@ func (p *Popover) Show(item *StatusItem, page *Page, root View, keys map[string]
 		button := item.id.Send(sel("button"))
 		p.id.Send(sel("showRelativeToRect:ofView:preferredEdge:"), objc.Send[rect](button, sel("bounds")), button, rectEdgeMinY)
 		p.watchKeys()
+		p.closeOnClicksElsewhere()
 	})
 }
 
@@ -123,6 +127,12 @@ func (p *Popover) watchKeys() {
 	p.monitor.Send(sel("retain"))
 }
 
+func (p *Popover) closeOnClicksElsewhere() {
+	block := objc.NewBlock(func(_ objc.Block, _ id) { p.id.Send(sel("performClose:"), id(0)) })
+	p.outside = class("NSEvent").Send(sel("addGlobalMonitorForEventsMatchingMask:handler:"), uint64(eventMaskMouseDowns), block)
+	p.outside.Send(sel("retain"))
+}
+
 // Close closes the popover.
 func (p *Popover) Close() {
 	withPool(func() { p.id.Send(sel("performClose:"), id(0)) })
@@ -130,10 +140,12 @@ func (p *Popover) Close() {
 
 func (p *Popover) closed() {
 	p.closedAt = time.Now()
-	if p.monitor != 0 {
-		class("NSEvent").Send(sel("removeMonitor:"), p.monitor)
-		p.monitor.Send(sel("release"))
-		p.monitor = 0
+	for _, m := range []*id{&p.monitor, &p.outside} {
+		if *m != 0 {
+			class("NSEvent").Send(sel("removeMonitor:"), *m)
+			(*m).Send(sel("release"))
+			*m = 0
+		}
 	}
 	if p.page != nil {
 		p.page.release()
