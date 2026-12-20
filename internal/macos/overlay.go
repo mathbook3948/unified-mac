@@ -66,12 +66,15 @@ func (o *MenuBarOverlay) SetLook(look BarLook) {
 // which MenuBarAgent may have reordered. It must run on the main thread.
 func (o *MenuBarOverlay) Refresh() {
 	withPool(func() {
-		frames := menuBarFrames()
-		if o.look.empty() {
-			frames = nil
+		var frames []rect
+		if !o.look.empty() {
+			frames = menuBarFrames()
 		}
 		if !equalFrames(frames, o.frames) {
 			o.rebuild(frames)
+		}
+		if len(o.panels) == 0 {
+			return
 		}
 		agent := menuBarAgentWindows()
 		for i, panel := range o.panels {

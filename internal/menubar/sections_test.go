@@ -101,3 +101,20 @@ func TestMoveKeepsAnAppInOneSection(t *testing.T) {
 		t.Errorf("after moving to visible: %+v", st)
 	}
 }
+
+func TestReapplyWritesWithoutTellingOnChange(t *testing.T) {
+	s, r, _ := newSections(twoSections)
+	changes := 0
+	s.OnChange = func(Section) { changes++ }
+	s.Reapply()
+	if got := r.last(); !reflect.DeepEqual(got, []string{"com.a", "com.h"}) {
+		t.Errorf("Reapply hid %v", got)
+	}
+	if changes != 0 {
+		t.Errorf("Reapply told OnChange %d times", changes)
+	}
+	s.Toggle(false)
+	if changes != 1 {
+		t.Errorf("Toggle told OnChange %d times, want 1", changes)
+	}
+}

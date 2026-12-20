@@ -95,10 +95,13 @@ func (b *Bar) captureBeforeHiding(hide []string) bool {
 	if !canCapture() {
 		return false
 	}
-	alreadyHidden := b.hider.Hidden()
+	_, list := b.apps()
+	if list == nil {
+		return false
+	}
 	var hiding []string
 	for _, id := range hide {
-		if !slices.Contains(alreadyHidden, id) && !menubar.IsSystem(id) {
+		if allowed, found := list.Allowed(id); found && allowed && !menubar.IsSystem(id) {
 			hiding = append(hiding, id)
 		}
 	}
@@ -129,6 +132,7 @@ func (b *Bar) captureBeforeHiding(hide []string) bool {
 			if _, err := b.apply(b.sections.Hiding()); err != nil {
 				log.Printf("menu bar: %v", err)
 			}
+			b.verifySoon()
 		})
 	})
 	return true
