@@ -80,6 +80,10 @@ func goBytes(data id) []byte {
 	return buf
 }
 
+func sendBool(obj id, name string, args ...any) bool {
+	return objc.Send[bool](obj, sel(name), args...)
+}
+
 // SetAccessory runs the app as a menu bar app, with no Dock icon.
 func SetAccessory() {
 	withPool(func() {
