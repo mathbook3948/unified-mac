@@ -55,6 +55,7 @@ const (
 type Page struct {
 	tags      []int
 	bars      []*layoutBars
+	rows      []id
 	recording func()
 }
 
@@ -74,6 +75,9 @@ func (p *Page) release() {
 	}
 	for _, b := range p.bars {
 		b.forget()
+	}
+	for _, r := range p.rows {
+		menuRows.Delete(r)
 	}
 }
 
@@ -128,6 +132,15 @@ func imageFromPNG(data []byte) id {
 func adopt(v id) View {
 	v.Send(sel("retain"))
 	return View{id: noAutoresize(v)}
+}
+
+// SetOn turns a Switch on or off without running what it runs when clicked.
+func (v View) SetOn(on bool) {
+	state := 0
+	if on {
+		state = controlStateOn
+	}
+	withPool(func() { v.id.Send(sel("setState:"), state) })
 }
 
 // Fill makes v as wide as the stack it is put in.

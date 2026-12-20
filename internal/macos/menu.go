@@ -11,7 +11,6 @@ const (
 // the title. A row with Separator is a line.
 type MenuItem struct {
 	Title     string
-	Key       string
 	Checked   bool
 	OnClick   func()
 	Items     []MenuItem
@@ -40,7 +39,7 @@ func (m *menu) fill(items []MenuItem) id {
 			continue
 		}
 		row := class("NSMenuItem").Send(sel("alloc")).Send(
-			sel("initWithTitle:action:keyEquivalent:"), nsString(it.Title), 0, nsString(it.Key),
+			sel("initWithTitle:action:keyEquivalent:"), nsString(it.Title), 0, nsString(""),
 		).Send(sel("autorelease"))
 		if img := menuIcon(it); img != 0 {
 			row.Send(sel("setImage:"), img)
