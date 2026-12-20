@@ -59,6 +59,9 @@ type Bar struct {
 	hotkeyErrs map[int]error
 	appInfo    map[string]macos.AppInfo
 	overlay    macos.MenuBarOverlay
+	verifying  *time.Timer
+	restarted  time.Time
+	recovery   recovery
 }
 
 // New prepares menu bar hiding. self is this app's bundle ID, which is
@@ -74,7 +77,10 @@ func New(a fyne.App, self string, settings menubar.Settings, access []byte, jour
 		t := time.AfterFunc(d, func() { fyne.Do(fn) })
 		return func() { t.Stop() }
 	}
-	b.sections.OnChange = func(menubar.Section) { b.refreshIcon() }
+	b.sections.OnChange = func(menubar.Section) {
+		b.refreshIcon()
+		b.verifySoon()
+	}
 	b.sections.OnError = func(err error) { log.Printf("menu bar: %v", err) }
 	return b
 }
@@ -262,6 +268,7 @@ func (b *Bar) grantAccess() bool {
 func (b *Bar) setSettings(s menubar.Settings) {
 	old := b.sections.Settings()
 	b.sections.SetSettings(s)
+	b.recovery.reset()
 	b.save(s, b.access)
 	if old.HiddenKey != s.HiddenKey || old.AllKey != s.AllKey || old.ListKey != s.ListKey {
 		b.registerHotkeys()

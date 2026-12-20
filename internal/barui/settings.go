@@ -201,6 +201,10 @@ func (s *settingsWindow) general(p *macos.Page) macos.View {
 		p.Space(12),
 		p.Label("권한", macos.TextHeadline),
 		p.Group(p.Row("Control Center 설정 파일", access)),
+		p.Space(12),
+		p.Label("문제 해결", macos.TextHeadline),
+		p.Group(p.Row("메뉴 막대 다시 불러오기", p.Button("새로고침", false, func() { later(s.bar.refreshAgent) }))),
+		p.Label("숨긴 항목이 그대로 보이거나 새로 연 앱이 레이아웃에 없으면 눌러요. 메뉴 막대가 한 번 깜빡여요. 손쉬운 사용을 허용해 두면, 숨겼는데도 남아 있는 항목을 찾아 30초에 한 번까지 알아서 해요.", macos.TextFootnote),
 	)
 }
 

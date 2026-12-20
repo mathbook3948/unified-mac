@@ -24,6 +24,7 @@ var ax struct {
 	performAction     func(element id, action id) int32
 	setTimeout        func(element id, seconds float32) int32
 	trusted           func(options id) bool
+	getPID            func(element id, pid *int32) int32
 	promptKey         id
 }
 
@@ -37,6 +38,7 @@ var loadAX = sync.OnceValue(func() error {
 	purego.RegisterLibFunc(&ax.performAction, lib, "AXUIElementPerformAction")
 	purego.RegisterLibFunc(&ax.setTimeout, lib, "AXUIElementSetMessagingTimeout")
 	purego.RegisterLibFunc(&ax.trusted, lib, "AXIsProcessTrustedWithOptions")
+	purego.RegisterLibFunc(&ax.getPID, lib, "AXUIElementGetPid")
 	sym, err := purego.Dlsym(lib, "kAXTrustedCheckOptionPrompt")
 	if err != nil {
 		return err

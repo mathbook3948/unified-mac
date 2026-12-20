@@ -130,6 +130,11 @@ func (s *Sections) Apply() {
 	}
 }
 
+// Hiding lists what is hidden at the moment, sorted.
+func (s *Sections) Hiding() []string {
+	return s.hiding()
+}
+
 func (s *Sections) hiding() []string {
 	var ids []string
 	if s.showing < ShowingHidden {
