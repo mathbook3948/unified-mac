@@ -1,0 +1,157 @@
+package macos
+
+import (
+	"errors"
+	"fmt"
+	"sync"
+	"unsafe"
+
+	"github.com/ebitengine/purego"
+	"github.com/ebitengine/purego/objc"
+)
+
+// ErrNoAccessibility means this app is not allowed to use Accessibility.
+var ErrNoAccessibility = errors.New("accessibility not allowed")
+
+// ErrNoMenuBarItem means the app shows no menu bar item over Accessibility.
+var ErrNoMenuBarItem = errors.New("no menu bar item")
+
+const axTimeoutSeconds = 1.0
+
+var ax struct {
+	createApplication func(pid int32) id
+	copyAttribute     func(element id, attribute id, value *id) int32
+	performAction     func(element id, action id) int32
+	setTimeout        func(element id, seconds float32) int32
+	trusted           func(options id) bool
+	promptKey         id
+}
+
+var loadAX = sync.OnceValue(func() error {
+	lib, err := purego.Dlopen("/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices", purego.RTLD_GLOBAL|purego.RTLD_NOW)
+	if err != nil {
+		return err
+	}
+	purego.RegisterLibFunc(&ax.createApplication, lib, "AXUIElementCreateApplication")
+	purego.RegisterLibFunc(&ax.copyAttribute, lib, "AXUIElementCopyAttributeValue")
+	purego.RegisterLibFunc(&ax.performAction, lib, "AXUIElementPerformAction")
+	purego.RegisterLibFunc(&ax.setTimeout, lib, "AXUIElementSetMessagingTimeout")
+	purego.RegisterLibFunc(&ax.trusted, lib, "AXIsProcessTrustedWithOptions")
+	sym, err := purego.Dlsym(lib, "kAXTrustedCheckOptionPrompt")
+	if err != nil {
+		return err
+	}
+	ax.promptKey = **(**id)(unsafe.Pointer(&sym))
+	return nil
+})
+
+// AccessibilityAllowed reports whether this app may use Accessibility.
+// With ask set, macOS asks the user to allow it if not.
+func AccessibilityAllowed(ask bool) bool {
+	if loadAX() != nil {
+		return false
+	}
+	var ok bool
+	withPool(func() {
+		opts := class("NSDictionary").Send(sel("dictionaryWithObject:forKey:"), class("NSNumber").Send(sel("numberWithBool:"), ask), ax.promptKey)
+		ok = ax.trusted(opts)
+	})
+	return ok
+}
+
+// MenuBarItem is one menu bar item of a running app, found over
+// Accessibility. Index is its place among the app's items.
+type MenuBarItem struct {
+	PID   int
+	Index int
+	Title string
+}
+
+func axAttribute(element id, name string) id {
+	var v id
+	if ax.copyAttribute(element, nsString(name), &v) != 0 {
+		return 0
+	}
+	return v.Send(sel("autorelease"))
+}
+
+func extras(pid int) (id, error) {
+	if err := loadAX(); err != nil {
+		return 0, err
+	}
+	if !AccessibilityAllowed(false) {
+		return 0, ErrNoAccessibility
+	}
+	app := ax.createApplication(int32(pid)).Send(sel("autorelease"))
+	ax.setTimeout(app, axTimeoutSeconds)
+	bar := axAttribute(app, "AXExtrasMenuBar")
+	if bar == 0 {
+		return 0, ErrNoMenuBarItem
+	}
+	kids := axAttribute(bar, "AXChildren")
+	if kids == 0 || objc.Send[uint](kids, sel("count")) == 0 {
+		return 0, ErrNoMenuBarItem
+	}
+	return kids, nil
+}
+
+// MenuBarItems lists the menu bar items of every running app with
+// bundleID, hidden ones included.
+func MenuBarItems(bundleID string) ([]MenuBarItem, error) {
+	var items []MenuBarItem
+	var err error
+	withPool(func() {
+		for _, pid := range pidsOf(bundleID) {
+			kids, e := extras(pid)
+			if e != nil {
+				err = e
+				continue
+			}
+			for i := range objc.Send[uint](kids, sel("count")) {
+				el := kids.Send(sel("objectAtIndex:"), i)
+				title := goString(axAttribute(el, "AXTitle"))
+				if title == "" {
+					title = goString(axAttribute(el, "AXDescription"))
+				}
+				items = append(items, MenuBarItem{PID: pid, Index: int(i), Title: title})
+			}
+		}
+	})
+	if len(items) > 0 {
+		return items, nil
+	}
+	if err == nil {
+		err = ErrNoMenuBarItem
+	}
+	return nil, err
+}
+
+// Press clicks the item over Accessibility. A hidden item opens its menu
+// or popover where it was last drawn, without coming back to the menu bar.
+func (m MenuBarItem) Press() error {
+	var err error
+	withPool(func() {
+		kids, e := extras(m.PID)
+		if e != nil {
+			err = e
+			return
+		}
+		if uint(m.Index) >= objc.Send[uint](kids, sel("count")) {
+			err = ErrNoMenuBarItem
+			return
+		}
+		if code := ax.performAction(kids.Send(sel("objectAtIndex:"), uint(m.Index)), nsString("AXPress")); code != 0 {
+			err = fmt.Errorf("press menu bar item: AXError %d", code)
+		}
+	})
+	return err
+}
+
+func pidsOf(bundleID string) []int {
+	var pids []int
+	list := class("NSRunningApplication").Send(sel("runningApplicationsWithBundleIdentifier:"), nsString(bundleID))
+	for i := range objc.Send[uint](list, sel("count")) {
+		pids = append(pids, objc.Send[int](list.Send(sel("objectAtIndex:"), i), sel("processIdentifier")))
+	}
+	return pids
+}

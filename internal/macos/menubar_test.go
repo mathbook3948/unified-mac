@@ -77,3 +77,35 @@ func TestOtherWindowsLeavesOutThisApp(t *testing.T) {
 		t.Log("no other windows on screen")
 	}
 }
+
+func TestMenuBarItemsOfAMissingAppFails(t *testing.T) {
+	if _, err := MenuBarItems("io.example.not-running"); err == nil {
+		t.Error("found items of an app that is not running")
+	}
+	if err := (MenuBarItem{PID: -1}).Press(); err == nil {
+		t.Error("pressed an item of no process")
+	}
+	_ = AccessibilityAllowed(false)
+}
+
+func TestMenusTakeIconsAndSeparators(t *testing.T) {
+	onMain(func() {
+		withPool(func() {
+			m := newMenu([]MenuItem{
+				{Title: "Wi-Fi", Symbol: "wifi", OnClick: func() {}},
+				{Separator: true},
+				{Title: "Broken icon", Icon: []byte("not a png")},
+			})
+			defer m.release()
+			if n := objc.Send[int](m.id, sel("numberOfItems")); n != 3 {
+				t.Fatalf("%d rows", n)
+			}
+			if m.id.Send(sel("itemAtIndex:"), 0).Send(sel("image")) == 0 {
+				t.Error("symbol row has no image")
+			}
+			if !objc.Send[bool](m.id.Send(sel("itemAtIndex:"), 1), sel("isSeparatorItem")) {
+				t.Error("row 2 is not a separator")
+			}
+		})
+	})
+}

@@ -1,6 +1,8 @@
 package barui
 
 import (
+	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/mathbook3948/unified-mac/internal/menubar"
@@ -86,5 +88,39 @@ func TestMenuBarClickOpenedSomething(t *testing.T) {
 	}
 	if menuOpen(before) || !menuOpen(map[uint32]int{3: 101}) {
 		t.Error("open menus misread")
+	}
+}
+
+type hostPrefs map[string]int
+
+func (h hostPrefs) Int(key string) (int, bool) {
+	v, ok := h[key]
+	return v, ok
+}
+
+func (h hostPrefs) SetInt(key string, value int, remove bool) error {
+	if remove {
+		delete(h, key)
+	} else {
+		h[key] = value
+	}
+	return nil
+}
+
+func TestHiddenListHasRunningItemsBySection(t *testing.T) {
+	st := menubar.DefaultSettings()
+	st.Hidden = []string{"com.apple.menuextra.wifi", "io.example.not-running", "com.apple.finder"}
+	st.AlwaysHidden = []string{"com.apple.menuextra.sound", "com.apple.menuextra.airdrop"}
+	b := &Bar{
+		sections: menubar.NewSections(noHider{}, st),
+		system:   menubar.NewSystemHider(hostPrefs{"Sound": 18}, filepath.Join(t.TempDir(), "system.json")),
+	}
+	var got []string
+	for _, e := range b.hiddenEntries(false) {
+		got = append(got, e.id)
+	}
+	want := []string{"com.apple.finder", "com.apple.menuextra.wifi", "com.apple.menuextra.sound"}
+	if !slices.Equal(got, want) {
+		t.Errorf("entries %v, want %v", got, want)
 	}
 }

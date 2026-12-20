@@ -17,6 +17,8 @@ type point struct{ X, Y float64 }
 
 type rect struct{ X, Y, W, H float64 }
 
+type size struct{ W, H float64 }
+
 var resignFns sync.Map
 
 var notificationTarget = sync.OnceValue(func() id {
