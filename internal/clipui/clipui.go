@@ -8,9 +8,6 @@ import (
 	"time"
 
 	"fyne.io/fyne/v2"
-	"fyne.io/fyne/v2/dialog"
-	"fyne.io/fyne/v2/driver"
-	"fyne.io/fyne/v2/driver/desktop"
 
 	"github.com/mathbook3948/unified-mac/internal/clipboard"
 	"github.com/mathbook3948/unified-mac/internal/macos"
@@ -22,7 +19,8 @@ const (
 	thumbnailPixel = thumbHeight * 2
 )
 
-// Clipboard records copies and shows the history popup.
+// Clipboard records copies and shows the history popup. OnSettings runs
+// when the popup asks for the clipboard settings.
 type Clipboard struct {
 	app        fyne.App
 	settings   clipboard.Settings
@@ -31,9 +29,11 @@ type Clipboard struct {
 	store      clipboard.Store
 	lastChange int
 	view       *view
-	popup      *macos.Popup
+	popup      *macos.HistoryPopup
 	previous   *macos.RunningApp
 	hotkey     *macos.Hotkey
+
+	OnSettings func()
 }
 
 // New loads the history from store.
@@ -128,7 +128,7 @@ func (c *Clipboard) saveIndex() {
 	if err := c.store.SaveIndex(c.history.Items()); err != nil {
 		log.Printf("clipboard: save index: %v", err)
 	}
-	if c.view != nil && c.view.win != nil {
+	if c.popup != nil && c.popup.Shown() {
 		c.view.reload()
 	}
 }
@@ -140,38 +140,39 @@ func (c *Clipboard) Open() {
 	}
 	c.previous = macos.FrontmostApp()
 	if c.view == nil {
+		c.popup = &macos.HistoryPopup{}
 		c.view = &view{
-			query:      c.history.Search,
+			ui:         c.popup,
+			search:     c.history.Search,
 			onActivate: c.activate,
 			onDelete:   c.remove,
 			onPin:      c.togglePin,
 			onClear:    c.confirmClear,
+			onSettings: c.openSettings,
 			onClose:    c.close,
 		}
-		win := c.app.Driver().(desktop.Driver).CreateSplashWindow()
-		win.SetCloseIntercept(c.close)
-		c.view.build(win)
+		c.popup.OnSearch = c.view.setQuery
+		c.popup.OnKey = c.view.key
+		c.popup.OnHover = c.view.hover
+		c.popup.OnPick = c.view.pick
+		c.popup.OnOption = c.view.optionChanged
+		c.popup.SetFooter(footer(), c.view.footerPressed)
 	}
-	c.view.search.SetText("")
-	c.view.reload()
-	c.view.win.Resize(fyne.NewSize(popupWidth, c.view.height()))
-	c.view.win.Show()
-	c.view.win.(driver.NativeWindow).RunNative(func(ctx any) {
-		if c.popup == nil {
-			c.popup = macos.NewPopup(ctx.(driver.MacWindowContext).NSWindow, c.close)
-		}
-		c.popup.ShowAtMouse()
-	})
-	c.view.win.Canvas().Focus(c.view.search)
+	c.popup.ClearSearch()
+	c.view.setQuery("")
+	c.popup.ShowAtMouse()
 }
 
 func (c *Clipboard) close() {
-	if c.view == nil || c.view.win == nil {
-		return
+	if c.popup != nil {
+		c.popup.Close()
 	}
-	c.view.win.Hide()
-	if c.previous != nil {
-		c.previous.Activate()
+}
+
+func (c *Clipboard) openSettings() {
+	c.close()
+	if c.OnSettings != nil {
+		c.OnSettings()
 	}
 }
 
@@ -213,18 +214,21 @@ func (c *Clipboard) togglePin(it *clipboard.Item) {
 }
 
 func (c *Clipboard) confirmClear(all bool) {
+	c.close()
 	message := "고정하지 않은 기록을 모두 지웁니다. 되돌릴 수 없습니다."
 	if all {
 		message = "고정한 항목까지 모든 기록을 지웁니다. 되돌릴 수 없습니다."
 	}
-	dialog.ShowConfirm("기록을 지울까요?", message, func(ok bool) {
-		if !ok {
-			return
-		}
-		if all {
-			c.drop(c.history.ClearAll())
-		} else {
-			c.drop(c.history.Clear())
-		}
-	}, c.view.win)
+	clear := macos.Ask("기록을 지울까요?", message, "지우기", "취소") == 0
+	if c.previous != nil {
+		c.previous.Activate()
+	}
+	if !clear {
+		return
+	}
+	if all {
+		c.drop(c.history.ClearAll())
+	} else {
+		c.drop(c.history.Clear())
+	}
 }

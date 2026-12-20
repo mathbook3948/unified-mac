@@ -111,6 +111,7 @@ func main() {
 		log.Fatalf("clipboard: %v", err)
 	}
 	m := &menuBar{app: a, cfg: &cfg, bar: newBar(a, &cfg), settings: &settingsui.Window{}}
+	clip.OnSettings = func() { m.settings.Open(clipui.PaneID) }
 	m.settings.Add(m.generalPane(), clip.Pane(m.settings, func(s clipboard.Settings) {
 		cfg.Clipboard = s
 		saveConfig(cfg)
