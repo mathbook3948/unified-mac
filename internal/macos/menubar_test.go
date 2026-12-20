@@ -40,3 +40,22 @@ func TestWatchMouseStartsAndStops(t *testing.T) {
 		_ = OptionKeyDown()
 	})
 }
+
+func TestLookUpAppSaysWhetherItRuns(t *testing.T) {
+	var info AppInfo
+	onMain(func() { info, _ = LookUpApp("com.apple.finder", 32) })
+	if !info.Running {
+		t.Error("Finder not reported as running")
+	}
+}
+
+func TestMenuBarBackdropIsAPNG(t *testing.T) {
+	var png []byte
+	onMain(func() { png = MenuBarBackdrop(800) })
+	if png == nil {
+		t.Skip("no readable desktop picture")
+	}
+	if string(png[1:4]) != "PNG" {
+		t.Errorf("desktop picture starts with %q", png[:8])
+	}
+}
