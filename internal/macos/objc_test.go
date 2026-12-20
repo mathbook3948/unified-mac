@@ -1,12 +1,42 @@
 package macos
 
 import (
+	"os"
+	"runtime"
 	"testing"
 
 	"github.com/ebitengine/purego/objc"
 )
 
 const utf8Encoding = 4
+
+func init() {
+	runtime.LockOSThread()
+}
+
+var mainThread = make(chan func())
+
+func TestMain(m *testing.M) {
+	exit := make(chan int)
+	go func() { exit <- m.Run() }()
+	for {
+		select {
+		case fn := <-mainThread:
+			fn()
+		case code := <-exit:
+			os.Exit(code)
+		}
+	}
+}
+
+func onMain(fn func()) {
+	done := make(chan struct{})
+	mainThread <- func() {
+		defer close(done)
+		withPool(fn)
+	}
+	<-done
+}
 
 func goString(ns id) string {
 	n := objc.Send[uint](ns, sel("lengthOfBytesUsingEncoding:"), utf8Encoding)
@@ -20,7 +50,7 @@ func retainCount(obj id) uint {
 }
 
 func TestStringRoundTrip(t *testing.T) {
-	withPool(func() {
+	onMain(func() {
 		for _, s := range []string{"", "UnifiedMac", "한/영 전환", "emoji 🔋"} {
 			if got := goString(nsString(s)); got != s {
 				t.Errorf("goString(nsString(%q)) = %q", s, got)
@@ -31,22 +61,24 @@ func TestStringRoundTrip(t *testing.T) {
 
 func TestMenuRowsAreOwnedOnlyByTheMenu(t *testing.T) {
 	var m *menu
-	withPool(func() {
+	onMain(func() {
 		m = newMenu([]MenuItem{{Title: "행", OnClick: func() {}}, {Title: "정보"}})
 	})
-	defer withPool(m.release)
+	defer onMain(m.release)
 
 	for i := range 2 {
 		var row id
-		withPool(func() { row = m.id.Send(sel("itemAtIndex:"), i) })
-		if got := retainCount(row); got != 1 {
+		var got uint
+		onMain(func() { row = m.id.Send(sel("itemAtIndex:"), i) })
+		onMain(func() { got = retainCount(row) })
+		if got != 1 {
 			t.Errorf("row %d retainCount = %d after the pool drained, want 1", i, got)
 		}
 	}
 }
 
 func TestRowWithoutActionIsDisabled(t *testing.T) {
-	withPool(func() {
+	onMain(func() {
 		m := newMenu([]MenuItem{{Title: "행", OnClick: func() {}}, {Title: "정보"}})
 		defer m.release()
 		for i, want := range []bool{true, false} {
