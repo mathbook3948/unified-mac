@@ -2,6 +2,7 @@ package menubar
 
 import (
 	"errors"
+	"os"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -124,5 +125,24 @@ func TestSplitHidesSystemItemsWithoutTheAppList(t *testing.T) {
 	}
 	if prefs["WiFi"] != SystemHidden {
 		t.Errorf("system item not hidden: %v", prefs)
+	}
+}
+
+func TestSystemHiderHidesNothingItCannotRecord(t *testing.T) {
+	blocker := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(blocker, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	prefs := fakePrefs{"Sound": 18}
+	h := NewSystemHider(prefs, filepath.Join(t.TempDir(), "system.json"))
+	if _, err := h.Apply(nil); err != nil {
+		t.Fatal(err)
+	}
+	h.journal = filepath.Join(blocker, "system.json")
+	if _, err := h.Apply([]string{sound}); err == nil {
+		t.Fatal("Apply succeeded without a journal")
+	}
+	if prefs["Sound"] != 18 {
+		t.Errorf("Sound = %d, hidden with no record of the old value", prefs["Sound"])
 	}
 }
