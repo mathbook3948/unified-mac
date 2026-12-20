@@ -12,6 +12,8 @@ type Settings struct {
 	RehideAfter  int      `json:"rehideAfterSeconds"`
 	ShowOnHover  bool     `json:"showOnHover"`
 	ShowOnScroll bool     `json:"showOnScroll"`
+	HiddenKey    string   `json:"hiddenShortcut,omitempty"`
+	AllKey       string   `json:"allShortcut,omitempty"`
 }
 
 // DefaultSettings hides nothing and hides shown items again after 15

@@ -39,19 +39,21 @@ type Saver func(settings menubar.Settings, access []byte)
 
 // Bar is menu bar hiding with its icon and settings window.
 type Bar struct {
-	app      fyne.App
-	self     string
-	store    prefStore
-	hider    *menubar.Hider
-	sections *menubar.Sections
-	access   []byte
-	save     Saver
-	icon     *macos.StatusItem
-	monitor  *macos.Monitor
-	ticker   *time.Ticker
-	window   *settingsWindow
-	hovered  bool
-	pending  *time.Timer
+	app        fyne.App
+	self       string
+	store      prefStore
+	hider      *menubar.Hider
+	sections   *menubar.Sections
+	access     []byte
+	save       Saver
+	icon       *macos.StatusItem
+	monitor    *macos.Monitor
+	ticker     *time.Ticker
+	window     *settingsWindow
+	hovered    bool
+	pending    *time.Timer
+	hotkeys    []*macos.Hotkey
+	hotkeyErrs map[int]error
 }
 
 // New prepares menu bar hiding. self is this app's bundle ID, which is
@@ -91,6 +93,7 @@ func (b *Bar) Start() {
 		b.sections.Apply()
 	}
 	b.refreshIcon()
+	b.registerHotkeys()
 	b.ticker = time.NewTicker(reapplyEvery)
 	go func() {
 		for range b.ticker.C {
@@ -221,8 +224,12 @@ func (b *Bar) grantAccess() bool {
 }
 
 func (b *Bar) setSettings(s menubar.Settings) {
+	old := b.sections.Settings()
 	b.sections.SetSettings(s)
 	b.save(s, b.access)
+	if old.HiddenKey != s.HiddenKey || old.AllKey != s.AllKey {
+		b.registerHotkeys()
+	}
 }
 
 func (b *Bar) apps() ([]string, *menubar.AllowList) {

@@ -53,8 +53,9 @@ const (
 // Page builds the contents of one settings pane. Its controls stay live
 // until the window shows another page.
 type Page struct {
-	tags []int
-	bars []*layoutBars
+	tags      []int
+	bars      []*layoutBars
+	recording func()
 }
 
 // NewPage starts an empty page.
@@ -65,6 +66,9 @@ func (p *Page) bind(control id, fn func()) {
 }
 
 func (p *Page) release() {
+	if p.recording != nil {
+		p.recording()
+	}
 	for _, t := range p.tags {
 		unbindAction(t)
 	}
@@ -548,4 +552,76 @@ func (p *Page) Inset(v View, top, left, bottom, right float64) View {
 		out.fill = v.fill
 	})
 	return out
+}
+
+const (
+	eventMaskKeyDown = 1 << 10
+	keyCodeEscape    = 53
+	keyCodeDelete    = 51
+)
+
+// ShortcutRecorder is a button that shows a shortcut and records a new one
+// when clicked: the next key press with Command, Option or Control becomes
+// the shortcut, Delete clears it and Escape keeps the old one. A key press
+// in another window, another recorder starting, or the window showing
+// another page stops recording and keeps the old shortcut. changed gets
+// the shortcut in the form ParseShortcut reads, or "" when cleared.
+func (p *Page) ShortcutRecorder(current, empty, prompt string, changed func(string)) View {
+	var v View
+	withPool(func() {
+		title := empty
+		if current != "" {
+			title = ShortcutLabel(current)
+		}
+		b := class("NSButton").Send(sel("buttonWithTitle:target:action:"), nsString(title), id(0), objc.SEL(0))
+		b.Send(sel("setBezelStyle:"), bezelRounded)
+		activate(b.Send(sel("widthAnchor")).Send(sel("constraintGreaterThanOrEqualToConstant:"), 120.0))
+		var monitor id
+		stop := func(label string) {
+			class("NSEvent").Send(sel("removeMonitor:"), monitor)
+			monitor.Send(sel("release"))
+			monitor = 0
+			p.recording = nil
+			b.Send(sel("setTitle:"), nsString(label))
+		}
+		p.bind(b, func() {
+			if monitor != 0 {
+				return
+			}
+			if p.recording != nil {
+				p.recording()
+			}
+			b.Send(sel("setTitle:"), nsString(prompt))
+			block := objc.NewBlock(func(_ objc.Block, event id) id {
+				if event.Send(sel("window")) != b.Send(sel("window")) {
+					stop(title)
+					return event
+				}
+				code := objc.Send[uint16](event, sel("keyCode"))
+				flags := objc.Send[uint](event, sel("modifierFlags"))
+				switch {
+				case code == keyCodeEscape:
+					stop(title)
+				case code == keyCodeDelete:
+					title = empty
+					stop(title)
+					changed("")
+				default:
+					s, ok := ShortcutFromKey(uint32(code), flags)
+					if !ok {
+						return 0
+					}
+					title = ShortcutLabel(s)
+					stop(title)
+					changed(s)
+				}
+				return 0
+			})
+			monitor = class("NSEvent").Send(sel("addLocalMonitorForEventsMatchingMask:handler:"), uint64(eventMaskKeyDown), block)
+			monitor.Send(sel("retain"))
+			p.recording = func() { stop(title) }
+		})
+		v = adopt(b)
+	})
+	return v
 }

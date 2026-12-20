@@ -39,3 +39,64 @@ func ParseShortcut(s string) (uint32, uint32, error) {
 	}
 	return code, mods, nil
 }
+
+const (
+	flagShift   = 1 << 17
+	flagControl = 1 << 18
+	flagOption  = 1 << 19
+	flagCommand = 1 << 20
+)
+
+var keyNames = func() map[uint32]string {
+	m := make(map[uint32]string, len(ansiKeyCodes))
+	for name, code := range ansiKeyCodes {
+		m[code] = name
+	}
+	return m
+}()
+
+// ShortcutFromKey writes a key press, as AppKit reports its key code and
+// modifier flags, in the form ParseShortcut reads. ok is false for a key
+// ParseShortcut does not know or a press without Command, Option or
+// Control.
+func ShortcutFromKey(keyCode uint32, flags uint) (string, bool) {
+	key, known := keyNames[keyCode]
+	if !known || flags&(flagCommand|flagOption|flagControl) == 0 {
+		return "", false
+	}
+	var parts []string
+	for _, m := range []struct {
+		flag uint
+		name string
+	}{{flagControl, "control"}, {flagOption, "option"}, {flagShift, "shift"}, {flagCommand, "command"}} {
+		if flags&m.flag != 0 {
+			parts = append(parts, m.name)
+		}
+	}
+	return strings.Join(append(parts, key), "+"), true
+}
+
+// ShortcutLabel shows a shortcut the way macOS menus do, such as ⇧⌘C. It
+// returns s unchanged when ParseShortcut cannot read it.
+func ShortcutLabel(s string) string {
+	code, mods, err := ParseShortcut(s)
+	if err != nil {
+		return s
+	}
+	var b strings.Builder
+	for _, m := range []struct {
+		mod    uint32
+		symbol string
+	}{{ModControl, "⌃"}, {ModOption, "⌥"}, {ModShift, "⇧"}, {ModCommand, "⌘"}} {
+		if mods&m.mod != 0 {
+			b.WriteString(m.symbol)
+		}
+	}
+	key := keyNames[code]
+	if key == "space" {
+		b.WriteString("Space")
+	} else {
+		b.WriteString(strings.ToUpper(key))
+	}
+	return b.String()
+}
