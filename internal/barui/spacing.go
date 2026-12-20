@@ -48,7 +48,7 @@ func writeSpacing(offset int) error {
 	return nil
 }
 
-func (s *settingsWindow) runningMenuBarApps() (ids, names []string) {
+func (s *pages) runningMenuBarApps() (ids, names []string) {
 	for _, r := range s.rows() {
 		if r.running && !menubar.IsSystem(r.id) {
 			ids = append(ids, r.id)
@@ -58,7 +58,7 @@ func (s *settingsWindow) runningMenuBarApps() (ids, names []string) {
 	return ids, names
 }
 
-func (s *settingsWindow) appNames(ids []string) []string {
+func (s *pages) appNames(ids []string) []string {
 	names := make([]string, 0, len(ids))
 	rows := s.rows()
 	for _, id := range ids {
@@ -73,7 +73,7 @@ func (s *settingsWindow) appNames(ids []string) []string {
 	return names
 }
 
-func (s *settingsWindow) changeSpacing(offset int) {
+func (s *pages) changeSpacing(offset int) {
 	later(func() {
 		ids, names := s.runningMenuBarApps()
 		info := "메뉴 막대 항목의 간격은 앱이 시작할 때 정해져요. 지금 바꾸려면 메뉴 막대에 항목을 둔 앱"
@@ -103,7 +103,7 @@ func (s *settingsWindow) changeSpacing(offset int) {
 	})
 }
 
-func (s *settingsWindow) reportRelaunch(r macos.Relaunched) {
+func (s *pages) reportRelaunch(r macos.Relaunched) {
 	var info []string
 	if len(r.StillOpen) > 0 {
 		info = append(info, "종료되지 않은 앱이 있어요: "+strings.Join(s.appNames(r.StillOpen), ", ")+". 저장할지 묻는 창이 떠 있으면 답한 뒤 앱을 직접 종료하고 다시 열어 주세요.")
@@ -116,7 +116,7 @@ func (s *settingsWindow) reportRelaunch(r macos.Relaunched) {
 	}
 }
 
-func (s *settingsWindow) appearance(p *macos.Page) macos.View {
+func (s *pages) appearance(p *macos.Page) macos.View {
 	current := spacingOffset()
 	options := slices.Clone(spacingNames)
 	selected := slices.Index(spacingOffsets, current)

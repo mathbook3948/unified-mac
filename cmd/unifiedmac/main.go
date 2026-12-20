@@ -1,11 +1,9 @@
 package main
 
 import (
-	"errors"
 	"log"
 	"os"
 	"path/filepath"
-	"strconv"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/app"
@@ -18,6 +16,7 @@ import (
 	"github.com/mathbook3948/unified-mac/internal/keymap"
 	"github.com/mathbook3948/unified-mac/internal/macos"
 	"github.com/mathbook3948/unified-mac/internal/menubar"
+	"github.com/mathbook3948/unified-mac/internal/settingsui"
 )
 
 const appID = "io.github.mathbook3948.unifiedmac"
@@ -36,6 +35,16 @@ func loadConfig() config.Config {
 	return c
 }
 
+func saveConfig(cfg config.Config) {
+	path, err := config.Path()
+	if err == nil {
+		err = config.Save(path, cfg)
+	}
+	if err != nil {
+		log.Printf("config: %v", err)
+	}
+}
+
 func newBar(a fyne.App, cfg *config.Config) *barui.Bar {
 	dir, err := os.UserConfigDir()
 	if err != nil {
@@ -44,13 +53,7 @@ func newBar(a fyne.App, cfg *config.Config) *barui.Bar {
 	journal := filepath.Join(dir, "UnifiedMac", "menubar-hidden.json")
 	return barui.New(a, appID, cfg.MenuBar, cfg.AllowListAccess, journal, func(s menubar.Settings, access []byte) {
 		cfg.MenuBar, cfg.AllowListAccess = s, access
-		path, err := config.Path()
-		if err == nil {
-			err = config.Save(path, *cfg)
-		}
-		if err != nil {
-			log.Printf("config: %v", err)
-		}
+		saveConfig(*cfg)
 	})
 }
 
@@ -63,59 +66,23 @@ func clipboardStore() clipboard.Store {
 }
 
 type menuBar struct {
-	app   fyne.App
-	icon  *macos.StatusItem
-	clip  *clipui.Clipboard
-	awake *awake.Session
-	bar   *barui.Bar
+	app      fyne.App
+	cfg      *config.Config
+	icon     *macos.StatusItem
+	clip     *clipui.Clipboard
+	awake    *awake.Session
+	bar      *barui.Bar
+	settings *settingsui.Window
 }
 
 func (m *menuBar) refresh() {
-	items := []macos.MenuItem{
+	m.icon.SetMenu([]macos.MenuItem{
 		{Title: "클립보드 기록", OnClick: m.clip.Open},
 		{Title: "잠자기 방지", Checked: m.awake != nil, OnClick: m.toggleAwake},
-		{Title: "메뉴 막대 정리…", OnClick: m.bar.OpenSettings},
-	}
-	if row, ok := m.chargeRow(); ok {
-		items = append(items, row)
-	}
-	items = append(items, macos.MenuItem{Title: "UnifiedMac 종료", Key: "q", OnClick: m.app.Quit})
-	m.icon.SetMenu(items)
-}
-
-func (m *menuBar) chargeRow() (macos.MenuItem, bool) {
-	limits, err := macos.ChargeLimits()
-	if err != nil {
-		if !errors.Is(err, macos.ErrNoBattery) {
-			log.Print(err)
-		}
-		return macos.MenuItem{}, false
-	}
-	current, err := macos.ChargeLimit()
-	if err != nil {
-		log.Print(err)
-	}
-	row := macos.MenuItem{Title: "충전 제한: " + chargeLabel(current)}
-	for _, limit := range limits {
-		row.Items = append(row.Items, macos.MenuItem{
-			Title:   chargeLabel(limit),
-			Checked: limit == current,
-			OnClick: func() {
-				if err := macos.SetChargeLimit(limit); err != nil {
-					log.Print(err)
-				}
-				fyne.Do(m.refresh)
-			},
-		})
-	}
-	return row, true
-}
-
-func chargeLabel(limit int) string {
-	if limit == macos.NoChargeLimit {
-		return "끔"
-	}
-	return strconv.Itoa(limit) + "%"
+		{Separator: true},
+		{Title: "설정…", Key: ",", OnClick: func() { m.settings.Open("") }},
+		{Title: "UnifiedMac 종료", Key: "q", OnClick: m.app.Quit},
+	})
 }
 
 func (m *menuBar) toggleAwake() {
@@ -133,7 +100,10 @@ func (m *menuBar) toggleAwake() {
 		}
 		m.awake = s
 	}
-	fyne.Do(m.refresh)
+	fyne.Do(func() {
+		m.refresh()
+		m.settings.Refresh()
+	})
 }
 
 func main() {
@@ -143,7 +113,12 @@ func main() {
 	if err != nil {
 		log.Fatalf("clipboard: %v", err)
 	}
-	m := &menuBar{app: a, clip: clip, bar: newBar(a, &cfg)}
+	m := &menuBar{app: a, cfg: &cfg, clip: clip, bar: newBar(a, &cfg), settings: &settingsui.Window{}}
+	m.settings.Add(m.generalPane(), clip.Pane(m.settings, func(s clipboard.Settings) {
+		cfg.Clipboard = s
+		saveConfig(cfg)
+	}), m.batteryPane(), m.keyboardPane())
+	m.settings.Add(m.bar.Panes(m.settings)...)
 	a.Lifecycle().SetOnStarted(func() {
 		macos.SetAccessory()
 		m.icon = macos.NewStatusItem("UnifiedMac")

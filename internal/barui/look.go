@@ -45,7 +45,7 @@ func barLook(l menubar.Look) macos.BarLook {
 	return look
 }
 
-func (s *settingsWindow) changeLook(edit func(*menubar.Look), rebuild bool) {
+func (s *pages) changeLook(edit func(*menubar.Look), rebuild bool) {
 	st := s.bar.sections.Settings()
 	look := st.Look.Filled()
 	edit(&look)
@@ -56,7 +56,7 @@ func (s *settingsWindow) changeLook(edit func(*menubar.Look), rebuild bool) {
 	}
 }
 
-func (s *settingsWindow) lookGroup(p *macos.Page) []macos.View {
+func (s *pages) lookGroup(p *macos.Page) []macos.View {
 	l := s.bar.sections.Settings().Look.Filled()
 	selected := max(slices.Index(tints, l.Tint), 0)
 	rows := []macos.View{

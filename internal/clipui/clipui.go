@@ -59,20 +59,15 @@ func New(app fyne.App, settings clipboard.Settings, store clipboard.Store) (*Cli
 // Start registers the hotkey and starts watching the pasteboard. It runs on
 // the main thread.
 func (c *Clipboard) Start() error {
-	code, mods, err := macos.ParseShortcut(c.settings.Hotkey)
-	if err != nil {
-		return err
-	}
-	if c.hotkey, err = macos.RegisterHotkey(code, mods, c.Open); err != nil {
-		return err
-	}
 	c.lastChange = macos.PasteboardChangeCount()
 	go func() {
 		for range time.Tick(checkInterval) {
 			fyne.Do(c.check)
 		}
 	}()
-	return nil
+	var err error
+	c.hotkey, err = registerHotkey(c.settings.Hotkey, c.Open)
+	return err
 }
 
 // Stop clears the history if the settings ask for it on quit.

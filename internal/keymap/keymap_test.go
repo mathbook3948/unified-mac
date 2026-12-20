@@ -40,3 +40,23 @@ func TestApplyRejectsUnknownKey(t *testing.T) {
 		t.Errorf("Apply with an unknown key = %v, want an error naming it", err)
 	}
 }
+
+func TestAnOffKeyboardRemapsNothing(t *testing.T) {
+	kb := BuiltIn
+	kb.Off = true
+	m, err := mappings(kb)
+	if err != nil || len(m) != 0 {
+		t.Errorf("mappings of an off keyboard = %v, %v", m, err)
+	}
+	if m, _ := mappings(BuiltIn); len(m) != 1 {
+		t.Errorf("mappings of the built-in keyboard = %v", m)
+	}
+}
+
+func TestKeyLabels(t *testing.T) {
+	for k, want := range map[Key]string{"right_command": "오른쪽 ⌘", "f19": "F19", "caps_lock": "Caps Lock"} {
+		if got := k.Label(); got != want {
+			t.Errorf("%s.Label() = %q, want %q", k, got, want)
+		}
+	}
+}

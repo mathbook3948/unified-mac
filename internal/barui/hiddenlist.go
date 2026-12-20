@@ -116,7 +116,7 @@ func (b *Bar) openList() {
 	}
 	rows = append(rows,
 		macos.MenuItem{Title: "숨긴 항목 보이기", OnClick: func() { b.sections.Show(menubar.ShowingHidden) }},
-		macos.MenuItem{Title: "설정 열기…", OnClick: b.OpenSettings},
+		macos.MenuItem{Title: "설정 열기…", OnClick: func() { b.settings.Open(PaneItems) }},
 	)
 	b.icon.PopUp(rows)
 }
