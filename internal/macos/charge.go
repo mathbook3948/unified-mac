@@ -13,7 +13,8 @@ import (
 const NoChargeLimit = 100
 
 // ErrNoBattery is the error ChargeLimits returns on a Mac with no built-in
-// battery, such as a desktop or a virtual machine.
+// battery, such as a desktop or a virtual machine. PowerUI lists charge
+// limits there too, then fails to set them.
 var ErrNoBattery = errors.New("this Mac has no built-in battery")
 
 var chargeClient = sync.OnceValues(func() (id, error) {
@@ -35,8 +36,6 @@ var chargeClient = sync.OnceValues(func() (id, error) {
 	return cls.Send(sel("alloc")).Send(sel("initWithClientName:"), nsString("UnifiedMac")), nil
 })
 
-// hasBattery reports whether IOKit has a smart battery service. PowerUI
-// lists charge limits even on a Mac without one, then fails to set them.
 func hasBattery() (bool, error) {
 	kit, err := purego.Dlopen("/System/Library/Frameworks/IOKit.framework/IOKit", purego.RTLD_GLOBAL|purego.RTLD_NOW)
 	if err != nil {
@@ -50,6 +49,7 @@ func hasBattery() (bool, error) {
 	purego.RegisterLibFunc(&serviceMatching, kit, "IOServiceMatching")
 	purego.RegisterLibFunc(&getMatchingService, kit, "IOServiceGetMatchingService")
 	purego.RegisterLibFunc(&objectRelease, kit, "IOObjectRelease")
+	// ast-grep-ignore
 	// IOServiceGetMatchingService takes ownership of the matching dictionary.
 	service := getMatchingService(0, serviceMatching("AppleSmartBattery"))
 	if service == 0 {

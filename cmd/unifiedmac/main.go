@@ -31,8 +31,6 @@ func (m *menuBar) refresh() {
 	m.icon.SetMenu(items)
 }
 
-// chargeRow is the charge limit submenu, or false on a Mac that cannot
-// limit charging.
 func (m *menuBar) chargeRow() (macos.MenuItem, bool) {
 	limits, err := macos.ChargeLimits()
 	if err != nil {
