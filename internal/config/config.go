@@ -37,7 +37,9 @@ func Path() (string, error) {
 }
 
 // Load reads the file at path over Default, so a setting the file lacks
-// keeps its default and a setting it has replaces the default whole. When there is no file, it writes Default there so the
+// keeps its default and a setting it has replaces the default whole: objects
+// merge key by key, and a list in the file replaces the default list. The
+// result is decoded into a fresh Config, so no default's memory is reused. When there is no file, it writes Default there so the
 // owner has a file to edit, and returns it.
 func Load(path string) (Config, error) {
 	data, err := os.ReadFile(path)
@@ -53,23 +55,19 @@ func Load(path string) (Config, error) {
 		return Config{}, err
 	}
 	var c Config
-	if err := json.Unmarshal(overlay(defaults, data), &c); err != nil {
+	if err := json.Unmarshal(overlayJSON(defaults, data), &c); err != nil {
 		return Config{}, err
 	}
 	return c, nil
 }
 
-// overlay lays over onto base as JSON: where both are objects they merge key
-// by key, and any other value in over replaces base's whole. The result is
-// decoded into a fresh Config, so no default's memory is reused, and a list
-// in the file replaces the default list instead of being written over it.
-func overlay(base, over []byte) []byte {
+func overlayJSON(base, over []byte) []byte {
 	var b, o map[string]json.RawMessage
 	if json.Unmarshal(base, &b) != nil || json.Unmarshal(over, &o) != nil || b == nil || o == nil {
 		return over
 	}
 	for k, v := range o {
-		b[k] = overlay(b[k], v)
+		b[k] = overlayJSON(b[k], v)
 	}
 	merged, err := json.Marshal(b)
 	if err != nil {
