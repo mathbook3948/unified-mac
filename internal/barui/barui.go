@@ -58,6 +58,7 @@ type Bar struct {
 	hotkeys    []*macos.Hotkey
 	hotkeyErrs map[int]error
 	appInfo    map[string]macos.AppInfo
+	overlay    macos.MenuBarOverlay
 }
 
 // New prepares menu bar hiding. self is this app's bundle ID, which is
@@ -98,6 +99,7 @@ func (b *Bar) Start() {
 	b.sections.Apply()
 	b.refreshIcon()
 	b.registerHotkeys()
+	b.overlay.SetLook(barLook(b.sections.Settings().Look))
 	b.ticker = time.NewTicker(reapplyEvery)
 	go func() {
 		for range b.ticker.C {
@@ -120,6 +122,7 @@ func (b *Bar) Stop() {
 }
 
 func (b *Bar) reapply() {
+	b.overlay.Refresh()
 	if b.sections.Showing() != menubar.ShowingAll {
 		b.sections.Apply()
 	}
@@ -262,6 +265,9 @@ func (b *Bar) setSettings(s menubar.Settings) {
 	b.save(s, b.access)
 	if old.HiddenKey != s.HiddenKey || old.AllKey != s.AllKey || old.ListKey != s.ListKey {
 		b.registerHotkeys()
+	}
+	if old.Look != s.Look {
+		b.overlay.SetLook(barLook(s.Look))
 	}
 }
 

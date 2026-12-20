@@ -124,7 +124,8 @@ func (s *settingsWindow) appearance(p *macos.Page) macos.View {
 		options = append(options, spacingLabel(current))
 		selected = len(options) - 1
 	}
-	return p.VStack(8,
+	views := s.lookGroup(p)
+	views = append(views,
 		p.Label("메뉴 막대 항목", macos.TextHeadline),
 		p.Group(p.Row("항목 간격", p.PopUp(options, selected, func(i int) {
 			if i < len(spacingOffsets) && spacingOffsets[i] != current {
@@ -133,4 +134,5 @@ func (s *settingsWindow) appearance(p *macos.Page) macos.View {
 		}))),
 		p.Label("항목 사이 간격과 누를 때 강조되는 폭을 함께 바꿔요. 메뉴 막대 앱을 다시 시작해야 적용돼요.", macos.TextFootnote),
 	)
+	return p.VStack(8, views...)
 }

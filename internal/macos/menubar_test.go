@@ -109,3 +109,26 @@ func TestMenusTakeIconsAndSeparators(t *testing.T) {
 		})
 	})
 }
+
+func TestOverlayCoversEachMenuBarAndGoesAway(t *testing.T) {
+	onMain(func() {
+		o := &MenuBarOverlay{}
+		o.SetLook(BarLook{Colors: []RGBA{{1, 0, 0, 0.01}}})
+		defer o.SetLook(BarLook{})
+		if len(o.panels) == 0 || len(o.panels) != len(o.frames) {
+			t.Fatalf("%d panels for %d menu bars", len(o.panels), len(o.frames))
+		}
+		f := o.frames[0]
+		if f.H <= 0 || f.W <= 0 {
+			t.Errorf("menu bar frame %+v", f)
+		}
+		o.SetLook(BarLook{Colors: []RGBA{{0, 0, 1, 0.01}}, Rounded: true})
+		if len(o.panels) != len(o.frames) {
+			t.Error("changing the look rebuilt the panels")
+		}
+		o.SetLook(BarLook{})
+		if len(o.panels) != 0 {
+			t.Error("panels left after clearing the look")
+		}
+	})
+}
