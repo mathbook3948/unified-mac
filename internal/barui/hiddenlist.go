@@ -89,6 +89,11 @@ func (b *Bar) hiddenEntries(canPress bool) []listEntry {
 	return entries
 }
 
+// HiddenCount is how many running apps and Apple items are hidden now.
+func (b *Bar) HiddenCount() int {
+	return len(b.hiddenEntries(false))
+}
+
 func (b *Bar) openList() {
 	if b.icon == nil {
 		return

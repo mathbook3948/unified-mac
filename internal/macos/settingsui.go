@@ -55,6 +55,7 @@ const (
 type Page struct {
 	tags      []int
 	bars      []*layoutBars
+	rows      []id
 	recording func()
 }
 
@@ -74,6 +75,9 @@ func (p *Page) release() {
 	}
 	for _, b := range p.bars {
 		b.forget()
+	}
+	for _, r := range p.rows {
+		menuRows.Delete(r)
 	}
 }
 
