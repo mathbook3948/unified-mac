@@ -6,8 +6,6 @@ import (
 	"strings"
 	"time"
 
-	"fyne.io/fyne/v2"
-
 	"github.com/mathbook3948/unified-mac/internal/macos"
 	"github.com/mathbook3948/unified-mac/internal/menubar"
 )
@@ -129,7 +127,7 @@ func (b *Bar) open(e listEntry) {
 	}
 	item := *e.item
 	time.AfterFunc(pressAfterShow, func() {
-		fyne.Do(func() {
+		macos.Do(func() {
 			if err := item.Press(); err != nil {
 				log.Printf("menu bar: press %s after showing: %v", e.id, err)
 			}
