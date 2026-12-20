@@ -1,6 +1,7 @@
 package macos
 
 import (
+	"slices"
 	"time"
 
 	"github.com/ebitengine/purego/objc"
@@ -18,12 +19,22 @@ type runningApp struct {
 	id  string
 }
 
+// Relaunched is how RelaunchApps went. StillOpen are the apps that did not
+// quit in time, such as one asking whether to save a document; they were
+// left running and not reopened. NotReopened are the apps that quit but
+// did not start again.
+type Relaunched struct {
+	StillOpen   []string
+	NotReopened []string
+}
+
 // RelaunchApps quits every running app with one of bundleIDs and opens it
 // again without bringing it to the front, so it picks up settings it reads
-// only at launch. An app that does not quit within five seconds is forced
-// to. It returns at once and calls done, from another goroutine, with the
-// bundle IDs it could not open again.
-func RelaunchApps(bundleIDs []string, done func(failed []string)) {
+// only at launch. An app in forceQuit that does not quit within five
+// seconds is forced to; any other app gets the time to ask about unsaved
+// work and is left running. It returns at once and calls done, from
+// another goroutine, with what did not go through.
+func RelaunchApps(bundleIDs, forceQuit []string, done func(Relaunched)) {
 	var apps []runningApp
 	withPool(func() {
 		for _, bid := range bundleIDs {
@@ -42,39 +53,47 @@ func RelaunchApps(bundleIDs []string, done func(failed []string)) {
 		}
 	})
 	go func() {
+		var result Relaunched
 		deadline := time.Now().Add(quitWait)
+		var quit []runningApp
 		for _, a := range apps {
 			for !terminated(a.app) && time.Now().Before(deadline) {
 				time.Sleep(100 * time.Millisecond)
 			}
-			if !terminated(a.app) {
+			if !terminated(a.app) && slices.Contains(forceQuit, a.id) {
 				withPool(func() { a.app.Send(sel("forceTerminate")) })
 				for i := 0; i < 20 && !terminated(a.app); i++ {
 					time.Sleep(100 * time.Millisecond)
 				}
 			}
+			if terminated(a.app) {
+				quit = append(quit, a)
+			} else {
+				result.StillOpen = append(result.StillOpen, a.id)
+			}
 		}
-		var failed []string
-		for _, a := range apps {
-			withPool(func() {
-				cfg := class("NSWorkspaceOpenConfiguration").Send(sel("configuration"))
-				cfg.Send(sel("setActivates:"), false)
-				class("NSWorkspace").Send(sel("sharedWorkspace")).Send(sel("openApplicationAtURL:configuration:completionHandler:"), a.url, cfg, id(0))
+		withPool(func() {
+			for _, a := range apps {
+				if !slices.Contains(result.StillOpen, a.id) {
+					cfg := class("NSWorkspaceOpenConfiguration").Send(sel("configuration"))
+					cfg.Send(sel("setActivates:"), false)
+					class("NSWorkspace").Send(sel("sharedWorkspace")).Send(sel("openApplicationAtURL:configuration:completionHandler:"), a.url, cfg, id(0))
+				}
 				a.app.Send(sel("release"))
 				a.url.Send(sel("release"))
-			})
-		}
+			}
+		})
 		deadline = time.Now().Add(quitWait)
-		for _, a := range apps {
+		for _, a := range quit {
 			for !running(a.id) && time.Now().Before(deadline) {
 				time.Sleep(200 * time.Millisecond)
 			}
 			if !running(a.id) {
-				failed = append(failed, a.id)
+				result.NotReopened = append(result.NotReopened, a.id)
 			}
 		}
 		if done != nil {
-			done(failed)
+			done(result)
 		}
 	}()
 }

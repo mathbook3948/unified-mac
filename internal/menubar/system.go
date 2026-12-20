@@ -83,11 +83,14 @@ func NewSystemHider(prefs HostPrefs, journalPath string) *SystemHider {
 
 // Apply hides exactly the system items in hide and shows every one it hid
 // before that is not in hide. IDs that are not system items are ignored.
+// It saves an item's old value in the journal before hiding it, and drops
+// the value only after the item is shown again, so a crash between the
+// two never leaves an item hidden with nothing to restore it from.
 func (h *SystemHider) Apply(hide []string) ([]string, error) {
 	if err := h.load(); err != nil {
 		return nil, err
 	}
-	var errs []error
+	var toHide []SystemItem
 	for _, id := range hide {
 		item, ok := systemItem(id)
 		if !ok {
@@ -104,6 +107,15 @@ func (h *SystemHider) Apply(hide []string) ([]string, error) {
 				h.saved[id] = nil
 			}
 		}
+		toHide = append(toHide, item)
+	}
+	if len(toHide) > 0 {
+		if err := h.save(); err != nil {
+			return nil, err
+		}
+	}
+	var errs []error
+	for _, item := range toHide {
 		if err := h.prefs.SetInt(item.Key, SystemHidden, false); err != nil {
 			errs = append(errs, err)
 		}
