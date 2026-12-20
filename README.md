@@ -1,3 +1,3 @@
 # UnifiedMac
 
-Maccy, Karabiner, AlDente, Amphetamine, Thaw 중 실제로 쓰는 기능만 모은 macOS 메뉴바 앱.
+클립보드 기록, 키 리매핑, 배터리 충전 제한, 잠자기 방지, 메뉴바 아이콘 숨기기를 한데 모은 macOS 메뉴바 앱.

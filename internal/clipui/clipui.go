@@ -1,4 +1,4 @@
-// Package clipui runs the clipboard: it records copies as Maccy does and
+// Package clipui runs the clipboard: it records copies and
 // shows them in a popup at the mouse.
 package clipui
 

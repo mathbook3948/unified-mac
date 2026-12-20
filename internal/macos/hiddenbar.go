@@ -20,7 +20,7 @@ const (
 )
 
 // HiddenBar shows hidden menu bar items in a strip of their own under the
-// menu bar, drawn as they look there, as Thaw's bar does. Clicking one
+// menu bar, drawn as they look there. Clicking one
 // closes the strip and runs what Show was given for it.
 type HiddenBar struct {
 	panel    id

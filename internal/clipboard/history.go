@@ -1,4 +1,4 @@
-// Package clipboard keeps the clipboard history the way Maccy does: newest
+// Package clipboard keeps the clipboard history: newest
 // first, pins on top, the same copy merged into one item, and at most Size
 // unpinned items.
 package clipboard
@@ -99,7 +99,7 @@ type History struct {
 }
 
 // NewHistory returns a history holding items that keeps size unpinned items.
-// pickPin chooses a pin key among the free ones; Maccy picks at random.
+// pickPin chooses a pin key among the free ones; the app picks at random.
 func NewHistory(size int, items []*Item, pickPin func(free []byte) byte) *History {
 	h := &History{Size: size, items: items, pickPin: pickPin}
 	h.sort()
