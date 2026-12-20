@@ -77,9 +77,10 @@ func (h *HiddenBar) Shown() bool { return h.panel != 0 }
 // when the click that would toggle it lands outside it.
 func (h *HiddenBar) JustClosed() bool { return time.Since(h.closedAt) < hiddenBarReopen }
 
-// Show opens the strip with items under the menu bar, its right edge in
-// line with under's. pressed runs with the index of the item clicked.
-func (h *HiddenBar) Show(under *StatusItem, items []BarItem, pressed func(i int)) {
+// ShowAtMouse opens the strip with items under the menu bar of the screen
+// the mouse is on, centered on the mouse. pressed runs with the index of
+// the item clicked.
+func (h *HiddenBar) ShowAtMouse(items []BarItem, pressed func(i int)) {
 	h.Close()
 	if len(items) == 0 {
 		return
@@ -99,7 +100,7 @@ func (h *HiddenBar) Show(under *StatusItem, items []BarItem, pressed func(i int)
 		}
 		row.Send(sel("layoutSubtreeIfNeeded"))
 		fit := objc.Send[size](row, sel("fittingSize"))
-		frame := hiddenBarFrame(under, fit)
+		frame := hiddenBarFrame(fit)
 
 		h.panel = class("NSPanel").Send(sel("alloc")).Send(sel("initWithContentRect:styleMask:backing:defer:"), frame, uint(windowStyleBorderless|windowStyleNonactivating), uint(backingBuffered), false)
 		h.panel.Send(sel("setReleasedWhenClosed:"), false)
@@ -151,18 +152,26 @@ func (h *HiddenBar) item(it BarItem, pressed func()) id {
 	return view
 }
 
-func hiddenBarFrame(under *StatusItem, fit size) rect {
-	button := under.id.Send(sel("button"))
-	window := button.Send(sel("window"))
-	item := objc.Send[rect](window, sel("frame"))
-	screen := window.Send(sel("screen"))
-	if screen == 0 {
-		screen = class("NSScreen").Send(sel("mainScreen"))
+func hiddenBarFrame(fit size) rect {
+	mouse := objc.Send[point](class("NSEvent"), sel("mouseLocation"))
+	screens := class("NSScreen").Send(sel("screens"))
+	screen := class("NSScreen").Send(sel("mainScreen"))
+	for i := range objc.Send[uint](screens, sel("count")) {
+		s := screens.Send(sel("objectAtIndex:"), i)
+		f := objc.Send[rect](s, sel("frame"))
+		if mouse.X >= f.X && mouse.X < f.X+f.W && mouse.Y >= f.Y && mouse.Y <= f.Y+f.H {
+			screen = s
+			break
+		}
 	}
 	sf := objc.Send[rect](screen, sel("frame"))
-	x := item.X + item.W - fit.W
-	x = max(sf.X+hiddenBarGap, min(x, sf.X+sf.W-fit.W-hiddenBarGap))
-	return rect{X: x, Y: item.Y - hiddenBarGap - fit.H, W: fit.W, H: fit.H}
+	vf := objc.Send[rect](screen, sel("visibleFrame"))
+	top := vf.Y + vf.H
+	if top >= sf.Y+sf.H {
+		top = sf.Y + sf.H - objc.Send[float64](class("NSStatusBar").Send(sel("systemStatusBar")), sel("thickness"))
+	}
+	x := max(sf.X+hiddenBarGap, min(mouse.X-fit.W/2, sf.X+sf.W-fit.W-hiddenBarGap))
+	return rect{X: x, Y: top - hiddenBarGap - fit.H, W: fit.W, H: fit.H}
 }
 
 func (h *HiddenBar) watchClicks() {

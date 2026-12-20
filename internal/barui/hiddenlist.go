@@ -99,9 +99,6 @@ func (b *Bar) toggleStrip(all bool) {
 }
 
 func (b *Bar) showStrip(all bool) {
-	if b.icon == nil {
-		return
-	}
 	var entries []listEntry
 	for _, e := range b.hiddenEntries(macos.AccessibilityAllowed(false)) {
 		if e.section == menubar.ShowingHidden || all {
@@ -109,55 +106,13 @@ func (b *Bar) showStrip(all bool) {
 		}
 	}
 	if len(entries) == 0 {
-		b.openList()
 		return
 	}
 	items := make([]macos.BarItem, len(entries))
 	for i, e := range entries {
 		items[i] = macos.BarItem{ID: e.id, Symbol: e.symbol, Snapshot: b.snaps.get(e.id), Icon: e.icon}
 	}
-	b.strip.Show(b.icon, items, func(i int) { b.open(entries[i]) })
-}
-
-func (b *Bar) openList() {
-	if b.icon == nil {
-		return
-	}
-	canPress := macos.AccessibilityAllowed(false)
-	entries := b.hiddenEntries(canPress)
-	var rows []macos.MenuItem
-	last := menubar.ShowingVisible
-	for _, e := range entries {
-		if e.section != last {
-			if last != menubar.ShowingVisible {
-				rows = append(rows, macos.MenuItem{Separator: true})
-			}
-			rows = append(rows, macos.MenuItem{Title: sectionTitle(e.section)})
-			last = e.section
-		}
-		rows = append(rows, macos.MenuItem{Title: e.name, Icon: e.icon, Symbol: e.symbol, OnClick: func() { b.open(e) }})
-	}
-	if len(entries) == 0 {
-		rows = append(rows, macos.MenuItem{Title: "실행 중인 숨긴 항목이 없어요"})
-	}
-	rows = append(rows, macos.MenuItem{Separator: true})
-	if !canPress {
-		rows = append(rows, macos.MenuItem{Title: "제어 권한 허용… (숨긴 채로 열기)", Symbol: "hand.raised", OnClick: macos.AskAccessibility})
-	}
-	rows = append(rows,
-		macos.MenuItem{Title: "숨긴 항목 보이기", OnClick: func() { b.sections.Show(menubar.ShowingHidden) }},
-		macos.MenuItem{Title: "설정 열기…", OnClick: func() { b.settings.Open(PaneItems) }},
-	)
-	b.icon.PopUp(rows)
-}
-
-func sectionTitle(s menubar.Section) string {
-	for _, sec := range sections {
-		if sec.id == s {
-			return sec.title
-		}
-	}
-	return ""
+	b.strip.ShowAtMouse(items, func(i int) { b.open(entries[i]) })
 }
 
 func (b *Bar) open(e listEntry) {

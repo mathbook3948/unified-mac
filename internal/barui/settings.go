@@ -167,18 +167,8 @@ func (s *pages) showing(p *macos.Page) macos.View {
 			p.Row("메뉴 막대에서 스크롤하면 보이기·숨기기", p.Switch(st.ShowOnScroll, func(on bool) {
 				change(func(st *menubar.Settings) { st.ShowOnScroll = on })
 			})),
-			p.Row("메뉴 막대 빈 곳을 클릭하면 숨긴 항목 막대 열기", p.Switch(st.ShowOnClick, func(on bool) {
-				change(func(st *menubar.Settings) { st.ShowOnClick = on })
-			})),
 		),
-		p.Label("보인 뒤 정한 시간이 지나면 다시 숨겨요. 스크롤은 위로 하면 보이고 아래로 하면 숨겨요. 숨긴 항목 막대는 메뉴 막대 아래에 숨긴 항목을 메뉴 막대 모양 그대로 따로 보여 주고, 하나를 누르면 그 항목을 열어요. 빈 곳은 클릭해도 메뉴나 창이 열리지 않는 곳이에요. 그래서 누르면 아무것도 열지 않고 켜고 끄기만 하는 항목도 함께 반응해요.", macos.TextFootnote),
-		p.Space(12),
-		p.Label("‹ 아이콘", macos.TextHeadline),
-		p.Group(
-			p.Row("클릭", p.Label("숨긴 항목 막대 열기", macos.TextSecondary)),
-			p.Row("⌥ 클릭", p.Label("항상 숨긴 항목까지 막대에 열기", macos.TextSecondary)),
-			p.Row("오른쪽 클릭", p.Label("숨긴 항목 목록 열기", macos.TextSecondary)),
-		),
+		p.Label("메뉴 막대 빈 곳을 클릭하면 메뉴 막대 아래에 숨긴 항목 막대가 열려요. 숨긴 항목이 메뉴 막대 모양 그대로 나오고, 하나를 누르면 그 항목이 열려요. ⌥를 누른 채 클릭하면 항상 숨긴 항목도 나와요. 마우스와 스크롤로 보이면 정한 시간이 지난 뒤 다시 숨겨요.", macos.TextFootnote),
 		p.Space(12),
 	}
 	views = append(views, s.shortcuts(p)...)
