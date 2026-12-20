@@ -95,3 +95,20 @@ func TestLoadLeavesDefaultsUntouched(t *testing.T) {
 		t.Errorf("default ignored_types after Load = %v, want %v", got, want)
 	}
 }
+
+func TestLoadKeepsMenuBarDefaultsForMissingSettings(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	if err := os.WriteFile(path, []byte(`{"menuBar": {"hidden": ["com.a"]}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	c, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(c.MenuBar.Hidden) != 1 || c.MenuBar.RehideAfter != 15 {
+		t.Errorf("menuBar = %+v, want hidden from the file and rehide 15 by default", c.MenuBar)
+	}
+	if len(c.Keyboards) != 1 {
+		t.Errorf("keyboards = %v, want the built-in default", c.Keyboards)
+	}
+}

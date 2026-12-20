@@ -11,12 +11,15 @@ import (
 
 	"github.com/mathbook3948/unified-mac/internal/clipboard"
 	"github.com/mathbook3948/unified-mac/internal/keymap"
+	"github.com/mathbook3948/unified-mac/internal/menubar"
 )
 
 // Config is everything the app keeps between launches.
 type Config struct {
-	Keyboards []keymap.Keyboard  `json:"keyboards"`
-	Clipboard clipboard.Settings `json:"clipboard"`
+	Keyboards       []keymap.Keyboard  `json:"keyboards"`
+	Clipboard       clipboard.Settings `json:"clipboard"`
+	MenuBar         menubar.Settings   `json:"menuBar"`
+	AllowListAccess []byte             `json:"allowListAccess,omitempty"`
 }
 
 // Default is the config before the owner changes anything.
@@ -24,6 +27,7 @@ func Default() Config {
 	return Config{
 		Keyboards: []keymap.Keyboard{keymap.BuiltIn},
 		Clipboard: clipboard.DefaultSettings(),
+		MenuBar:   menubar.DefaultSettings(),
 	}
 }
 
