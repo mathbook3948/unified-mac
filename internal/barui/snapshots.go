@@ -11,8 +11,6 @@ import (
 	"strings"
 	"time"
 
-	"fyne.io/fyne/v2"
-
 	"github.com/mathbook3948/unified-mac/internal/macos"
 	"github.com/mathbook3948/unified-mac/internal/menubar"
 )
@@ -78,7 +76,7 @@ func (b *Bar) captureSoon() {
 	if b.snaps.pending != nil {
 		b.snaps.pending.Stop()
 	}
-	b.snaps.pending = time.AfterFunc(captureSettle, func() { fyne.Do(b.captureItems) })
+	b.snaps.pending = time.AfterFunc(captureSettle, func() { macos.Do(b.captureItems) })
 }
 
 func unmovedDuringCapture(pngs map[string][]byte, before, after map[string][]macos.Frame) map[string][]byte {
@@ -121,7 +119,7 @@ func (b *Bar) captureBeforeHiding(hide []string) bool {
 	b.snaps.holding = true
 	macos.CaptureMenuBarItems(frames, func(pngs map[string][]byte, err error) {
 		after, ferr := macos.DrawnMenuBarItems()
-		fyne.Do(func() {
+		macos.Do(func() {
 			b.snaps.holding = false
 			if err == nil && ferr == nil {
 				b.snaps.put(unmovedDuringCapture(pngs, frames, after))
@@ -152,7 +150,7 @@ func (b *Bar) captureItems() {
 	b.snaps.captured = time.Now()
 	macos.CaptureMenuBarItems(frames, func(pngs map[string][]byte, err error) {
 		after, ferr := macos.DrawnMenuBarItems()
-		fyne.Do(func() {
+		macos.Do(func() {
 			if err != nil {
 				log.Printf("menu bar: %v", err)
 				return

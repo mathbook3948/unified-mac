@@ -8,8 +8,6 @@ import (
 	"path/filepath"
 	"time"
 
-	"fyne.io/fyne/v2"
-
 	"github.com/mathbook3948/unified-mac/internal/macos"
 	"github.com/mathbook3948/unified-mac/internal/menubar"
 	"github.com/mathbook3948/unified-mac/internal/settingsui"
@@ -41,7 +39,6 @@ type Saver func(settings menubar.Settings, access []byte)
 
 // Bar is menu bar hiding with its icon and settings window.
 type Bar struct {
-	app        fyne.App
 	self       string
 	store      prefStore
 	hider      *menubar.Hider
@@ -67,16 +64,16 @@ type Bar struct {
 
 // New prepares menu bar hiding. self is this app's bundle ID, which is
 // never hidden. journal is the file where it remembers what it hid.
-func New(a fyne.App, self string, settings menubar.Settings, access []byte, journal string, save Saver) *Bar {
+func New(self string, settings menubar.Settings, access []byte, journal string, save Saver) *Bar {
 	store := prefStore{domain: AllowListDomain()}
 	j := menubar.NewJournal(journal)
 	hider := menubar.NewHider(store, j)
 	system := menubar.NewSystemHider(controlCenterPrefs{}, j)
-	b := &Bar{app: a, self: self, store: store, hider: hider, system: system, access: access, save: save}
+	b := &Bar{self: self, store: store, hider: hider, system: system, access: access, save: save}
 	b.snaps.dir = filepath.Join(filepath.Dir(journal), "menubar-items")
 	b.sections = menubar.NewSections(b, settings)
 	b.sections.Schedule = func(d time.Duration, fn func()) func() {
-		t := time.AfterFunc(d, func() { fyne.Do(fn) })
+		t := time.AfterFunc(d, func() { macos.Do(fn) })
 		return func() { t.Stop() }
 	}
 	b.sections.OnChange = func(menubar.Section) {
@@ -109,7 +106,7 @@ func (b *Bar) Start() {
 	b.ticker = time.NewTicker(reapplyEvery)
 	go func() {
 		for range b.ticker.C {
-			fyne.Do(b.reapply)
+			macos.Do(b.reapply)
 		}
 	}()
 }
@@ -188,7 +185,7 @@ func (b *Bar) menuBarClicked() {
 	wasOpen := b.strip.Shown() || b.strip.JustClosed()
 	all := macos.OptionKeyDown()
 	time.AfterFunc(clickSettle, func() {
-		fyne.Do(func() {
+		macos.Do(func() {
 			switch {
 			case wasOpen:
 				b.strip.Close()
@@ -222,7 +219,7 @@ func (b *Bar) after(d time.Duration, fn func()) {
 		return
 	}
 	b.pending = time.AfterFunc(d, func() {
-		fyne.Do(func() {
+		macos.Do(func() {
 			b.pending = nil
 			fn()
 		})

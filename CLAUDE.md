@@ -1,6 +1,6 @@
 # UnifiedMac
 
-Maccy, Karabiner, AlDente, Amphetamine, Thaw에서 쓰는 기능만 모은 macOS 메뉴바 앱. Go와 Fyne으로 만든다.
+Maccy, Karabiner, AlDente, Amphetamine, Thaw에서 쓰는 기능만 모은 macOS 메뉴바 앱. Go로 만들고, UI와 런루프는 purego로 AppKit을 직접 부른다.
 
 ## 작업 방식
 

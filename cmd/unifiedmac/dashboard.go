@@ -24,7 +24,7 @@ func (m *menuBar) showDashboard() {
 	p := macos.NewPage()
 	m.popover.Show(m.icon, p, m.dashboard(p), map[string]func(){
 		",": m.openSettings,
-		"q": m.app.Quit,
+		"q": macos.Quit,
 	})
 }
 
@@ -58,7 +58,7 @@ func powerSymbol(b macos.Battery) string {
 }
 
 func (m *menuBar) dashboard(p *macos.Page) macos.View {
-	m.shown = dashboardViews{awakeSwitch: p.Switch(m.awake != nil, func(bool) { later(m.toggleAwake) })}
+	m.shown = dashboardViews{awakeSwitch: p.Switch(m.awake != nil, func(bool) { macos.Do(m.toggleAwake) })}
 	views := []macos.View{
 		p.Line(p.Label("잠자기 방지", macos.TextHeadline), m.shown.awakeSwitch),
 		p.Space(2),
@@ -84,6 +84,6 @@ func (m *menuBar) dashboard(p *macos.Page) macos.View {
 	return p.VStack(4,
 		p.Indented(6, views...),
 		p.MenuRow("설정…", "⌘,", m.openSettings),
-		p.MenuRow("UnifiedMac 종료", "⌘Q", m.app.Quit),
+		p.MenuRow("UnifiedMac 종료", "⌘Q", macos.Quit),
 	)
 }
