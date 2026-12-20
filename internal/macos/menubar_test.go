@@ -2,6 +2,7 @@ package macos
 
 import (
 	"bytes"
+	"errors"
 	"testing"
 
 	"github.com/ebitengine/purego/objc"
@@ -131,4 +132,13 @@ func TestOverlayCoversEachMenuBarAndGoesAway(t *testing.T) {
 			t.Error("panels left after clearing the look")
 		}
 	})
+}
+
+func TestMenuBarAgentIsFound(t *testing.T) {
+	if menuBarAgentPID() == 0 {
+		t.Skip("MenuBarAgent not running")
+	}
+	if _, err := DrawnMenuBarApps(); err != nil && !errors.Is(err, ErrNoAccessibility) {
+		t.Errorf("reading the menu bar: %v", err)
+	}
 }

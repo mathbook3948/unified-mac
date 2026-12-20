@@ -138,3 +138,18 @@ func TestBarLookFollowsTheSettings(t *testing.T) {
 		t.Errorf("border %+v", l)
 	}
 }
+
+func TestStuckAppsAreSwitchedOffYetDrawn(t *testing.T) {
+	allowed := map[string]bool{"com.stuck": false, "com.gone": false, "com.user-on": true, "com.not-ours": false}
+	pids := map[string][]int{"com.stuck": {10}, "com.gone": {11}, "com.user-on": {12}, "com.not-ours": {13}}
+	got := stuckApps(
+		[]string{"com.stuck", "com.gone", "com.user-on", "com.not-ours", "com.unlisted", "com.apple.menuextra.wifi"},
+		[]string{"com.stuck", "com.gone", "com.user-on", "com.unlisted", "com.apple.menuextra.wifi"},
+		func(id string) (bool, bool) { on, ok := allowed[id]; return on, ok },
+		func(id string) []int { return pids[id] },
+		map[int]bool{10: true, 12: true, 13: true},
+	)
+	if !slices.Equal(got, []string{"com.stuck"}) {
+		t.Errorf("stuck %v", got)
+	}
+}
