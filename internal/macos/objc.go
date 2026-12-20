@@ -67,10 +67,17 @@ func nsString(s string) id {
 }
 
 func goString(ns id) string {
-	n := objc.Send[uint](ns, sel("lengthOfBytesUsingEncoding:"), utf8Encoding)
-	buf := make([]byte, n+1)
-	objc.Send[bool](ns, sel("getCString:maxLength:encoding:"), &buf[0], uint(len(buf)), utf8Encoding)
-	return string(buf[:n])
+	return string(goBytes(ns.Send(sel("dataUsingEncoding:"), utf8Encoding)))
+}
+
+func goBytes(data id) []byte {
+	n := objc.Send[uint](data, sel("length"))
+	if n == 0 {
+		return []byte{}
+	}
+	buf := make([]byte, n)
+	data.Send(sel("getBytes:length:"), &buf[0], n)
+	return buf
 }
 
 func sendBool(obj id, name string, args ...any) bool {
