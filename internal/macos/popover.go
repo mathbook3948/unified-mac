@@ -32,6 +32,7 @@ type Popover struct {
 	page     *Page
 	monitor  id
 	outside  id
+	blocks   []objc.Block
 	keys     map[string]func()
 	closedAt time.Time
 }
@@ -123,12 +124,14 @@ func (p *Popover) watchKeys() {
 		fn()
 		return 0
 	})
+	p.blocks = append(p.blocks, block)
 	p.monitor = class("NSEvent").Send(sel("addLocalMonitorForEventsMatchingMask:handler:"), uint64(eventMaskKeyDown), block)
 	p.monitor.Send(sel("retain"))
 }
 
 func (p *Popover) closeOnClicksElsewhere() {
 	block := objc.NewBlock(func(_ objc.Block, _ id) { p.id.Send(sel("performClose:"), id(0)) })
+	p.blocks = append(p.blocks, block)
 	p.outside = class("NSEvent").Send(sel("addGlobalMonitorForEventsMatchingMask:handler:"), uint64(eventMaskMouseDowns), block)
 	p.outside.Send(sel("retain"))
 }
@@ -147,6 +150,10 @@ func (p *Popover) closed() {
 			*m = 0
 		}
 	}
+	for _, b := range p.blocks {
+		b.Release()
+	}
+	p.blocks = nil
 	if p.page != nil {
 		p.page.release()
 		p.page = nil
