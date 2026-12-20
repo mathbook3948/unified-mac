@@ -85,10 +85,10 @@ func eachWindow(fn func(shownWindow) bool) {
 		return
 	}
 	defer list.Send(sel("release"))
+	get := func(d id, key string) id { return d.Send(sel("objectForKey:"), nsString(key)) }
+	float := func(d id, key string) float64 { return objc.Send[float64](get(d, key), sel("doubleValue")) }
 	for i := range objc.Send[uint](list, sel("count")) {
 		w := list.Send(sel("objectAtIndex:"), i)
-		get := func(d id, key string) id { return d.Send(sel("objectForKey:"), nsString(key)) }
-		float := func(d id, key string) float64 { return objc.Send[float64](get(d, key), sel("doubleValue")) }
 		alpha := 1.0
 		if a := get(w, "kCGWindowAlpha"); a != 0 {
 			alpha = objc.Send[float64](a, sel("doubleValue"))
