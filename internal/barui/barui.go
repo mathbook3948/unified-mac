@@ -64,6 +64,7 @@ type Bar struct {
 	restarted  time.Time
 	recovery   recovery
 	snaps      snapshots
+	strip      macos.HiddenBar
 }
 
 // New prepares menu bar hiding. self is this app's bundle ID, which is
@@ -156,12 +157,13 @@ func (b *Bar) clicked(right bool) {
 		return
 	}
 	b.hovered = false
-	b.sections.Toggle(macos.OptionKeyDown())
+	b.toggleStrip(macos.OptionKeyDown())
 }
 
-// ShowHidden toggles the hidden section, as clicking the icon does.
+// ShowHidden opens or closes the strip of hidden items, as clicking the
+// icon does.
 func (b *Bar) ShowHidden() {
-	b.sections.Toggle(false)
+	b.toggleStrip(false)
 }
 
 func (b *Bar) mouseMoved() {
@@ -209,10 +211,14 @@ func (b *Bar) menuBarClicked() {
 	if menuOpen(before) {
 		return
 	}
+	wasOpen := b.strip.Shown() || b.strip.JustClosed()
 	time.AfterFunc(clickSettle, func() {
 		fyne.Do(func() {
-			if !openedAny(before, macos.OtherWindows()) {
-				b.sections.Toggle(false)
+			switch {
+			case wasOpen:
+				b.strip.Close()
+			case !openedAny(before, macos.OtherWindows()):
+				b.showStrip(false)
 			}
 		})
 	})

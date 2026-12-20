@@ -89,6 +89,36 @@ func (b *Bar) hiddenEntries(canPress bool) []listEntry {
 	return entries
 }
 
+func (b *Bar) toggleStrip(all bool) {
+	switch {
+	case b.strip.Shown():
+		b.strip.Close()
+	case !b.strip.JustClosed():
+		b.showStrip(all)
+	}
+}
+
+func (b *Bar) showStrip(all bool) {
+	if b.icon == nil {
+		return
+	}
+	var entries []listEntry
+	for _, e := range b.hiddenEntries(macos.AccessibilityAllowed(false)) {
+		if e.section == menubar.ShowingHidden || all {
+			entries = append(entries, e)
+		}
+	}
+	if len(entries) == 0 {
+		b.openList()
+		return
+	}
+	items := make([]macos.BarItem, len(entries))
+	for i, e := range entries {
+		items[i] = macos.BarItem{ID: e.id, Symbol: e.symbol, Snapshot: b.snaps.get(e.id), Icon: e.icon}
+	}
+	b.strip.Show(b.icon, items, func(i int) { b.open(entries[i]) })
+}
+
 func (b *Bar) openList() {
 	if b.icon == nil {
 		return
