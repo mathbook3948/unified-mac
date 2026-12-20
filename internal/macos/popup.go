@@ -36,44 +36,6 @@ var notificationTarget = sync.OnceValue(func() id {
 	return id(cls).Send(sel("new"))
 })
 
-// Popup is a Fyne window shown like Maccy's popup: above other windows, on
-// the current Space, at the mouse, and gone when it loses focus.
-type Popup struct {
-	window id
-}
-
-// NewPopup turns the NSWindow of a Fyne window into a popup. onResign runs
-// on the main thread when the popup loses focus.
-func NewPopup(nsWindow uintptr, onResign func()) *Popup {
-	p := &Popup{window: id(nsWindow)}
-	withPool(func() {
-		p.window.Send(sel("setLevel:"), windowLevelPopUpMenu)
-		p.window.Send(sel("setCollectionBehavior:"), uint(collectionMoveToActiveSpace|collectionFullScreenAuxiliary))
-		p.window.Send(sel("setHidesOnDeactivate:"), false)
-		resignFns.Store(p.window, onResign)
-		class("NSNotificationCenter").Send(sel("defaultCenter")).Send(
-			sel("addObserver:selector:name:object:"),
-			notificationTarget(), sel("resigned:"), nsString(windowDidResignKey), p.window,
-		)
-	})
-	return p
-}
-
-// ShowAtMouse puts the popup's top-left corner at the mouse, moved in as
-// needed to stay on the screen the mouse is on, and gives it focus.
-func (p *Popup) ShowAtMouse() {
-	withPool(func() {
-		mouse := objc.Send[point](class("NSEvent"), sel("mouseLocation"))
-		frame := objc.Send[rect](p.window, sel("frame"))
-		visible := screenAt(mouse)
-		x := min(max(mouse.X, visible.X), visible.X+visible.W-frame.W)
-		top := max(min(mouse.Y, visible.Y+visible.H), visible.Y+frame.H)
-		p.window.Send(sel("setFrameTopLeftPoint:"), point{x, top})
-		class("NSApplication").Send(sel("sharedApplication")).Send(sel("activateIgnoringOtherApps:"), true)
-		p.window.Send(sel("makeKeyAndOrderFront:"), id(0))
-	})
-}
-
 func screenAt(pt point) rect {
 	screens := class("NSScreen").Send(sel("screens"))
 	for i := range objc.Send[uint](screens, sel("count")) {
