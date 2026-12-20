@@ -19,6 +19,7 @@ const (
 	reapplyEvery = 5 * time.Second
 	hoverDelay   = 300 * time.Millisecond
 	leaveDelay   = time.Second
+	clickSettle  = 400 * time.Millisecond
 )
 
 // AllowListDomain is Control Center's app list file, without ".plist".
@@ -92,7 +93,7 @@ func (b *Bar) Start() {
 	}
 	b.icon = macos.NewStatusItem("UnifiedMacSections")
 	b.icon.SetAction(b.clicked)
-	b.monitor = macos.WatchMouse(b.mouseMoved, b.scrolled)
+	b.monitor = macos.WatchMouse(b.mouseMoved, b.scrolled, b.menuBarClicked)
 	b.sections.Apply()
 	b.refreshIcon()
 	b.registerHotkeys()
@@ -183,6 +184,41 @@ func (b *Bar) scrolled(dy float64) {
 	} else if dy < 0 && b.sections.Showing() != menubar.ShowingVisible {
 		b.sections.Hide()
 	}
+}
+
+func (b *Bar) menuBarClicked() {
+	if !b.sections.Settings().ShowOnClick || !macos.MouseInMenuBar() {
+		return
+	}
+	before := macos.OtherWindows()
+	if menuOpen(before) {
+		return
+	}
+	time.AfterFunc(clickSettle, func() {
+		fyne.Do(func() {
+			if !openedAny(before, macos.OtherWindows()) {
+				b.sections.Toggle(false)
+			}
+		})
+	})
+}
+
+func menuOpen(windows map[uint32]int) bool {
+	for _, level := range windows {
+		if level == macos.PopUpMenuLevel {
+			return true
+		}
+	}
+	return false
+}
+
+func openedAny(before, after map[uint32]int) bool {
+	for w := range after {
+		if _, ok := before[w]; !ok {
+			return true
+		}
+	}
+	return false
 }
 
 func (b *Bar) after(d time.Duration, fn func()) {

@@ -3,6 +3,8 @@ package macos
 import (
 	"bytes"
 	"testing"
+
+	"github.com/ebitengine/purego/objc"
 )
 
 func TestLookUpAppFindsFinder(t *testing.T) {
@@ -31,7 +33,7 @@ func TestLookUpAppMissesUnknownApps(t *testing.T) {
 func TestWatchMouseStartsAndStops(t *testing.T) {
 	onMain(func() {
 		class("NSApplication").Send(sel("sharedApplication"))
-		m := WatchMouse(func() {}, func(float64) {})
+		m := WatchMouse(func() {}, func(float64) {}, func() {})
 		if len(m.monitors) != 2 {
 			t.Errorf("%d monitors installed, want 2", len(m.monitors))
 		}
@@ -57,5 +59,21 @@ func TestMenuBarBackdropIsAPNG(t *testing.T) {
 	}
 	if string(png[1:4]) != "PNG" {
 		t.Errorf("desktop picture starts with %q", png[:8])
+	}
+}
+
+func TestOtherWindowsLeavesOutThisApp(t *testing.T) {
+	var own uint32
+	onMain(func() {
+		w := class("NSWindow").Send(sel("alloc")).Send(sel("initWithContentRect:styleMask:backing:defer:"), rect{X: 100, Y: 100, W: 200, H: 120}, uint(1), uint(2), false)
+		w.Send(sel("orderFrontRegardless"))
+		own = objc.Send[uint32](w, sel("windowNumber"))
+		defer w.Send(sel("close"))
+		if _, ok := OtherWindows()[own]; ok {
+			t.Error("listed this app's own window")
+		}
+	})
+	if len(OtherWindows()) == 0 {
+		t.Log("no other windows on screen")
 	}
 }
