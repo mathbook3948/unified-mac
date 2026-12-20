@@ -92,19 +92,24 @@ func unmovedDuringCapture(pngs map[string][]byte, before, after map[string][]mac
 }
 
 func (b *Bar) captureBeforeHiding(hide []string) bool {
-	if !canCapture() {
+	alreadyHidden := b.hider.Hidden()
+	var hiding []string
+	for _, id := range hide {
+		if !slices.Contains(alreadyHidden, id) && !menubar.IsSystem(id) {
+			hiding = append(hiding, id)
+		}
+	}
+	if len(hiding) == 0 || !canCapture() {
 		return false
 	}
 	_, list := b.apps()
 	if list == nil {
 		return false
 	}
-	var hiding []string
-	for _, id := range hide {
-		if allowed, found := list.Allowed(id); found && allowed && !menubar.IsSystem(id) {
-			hiding = append(hiding, id)
-		}
-	}
+	hiding = slices.DeleteFunc(hiding, func(id string) bool {
+		allowed, found := list.Allowed(id)
+		return !found || !allowed
+	})
 	if len(hiding) == 0 {
 		return false
 	}
