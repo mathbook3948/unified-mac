@@ -185,8 +185,11 @@ func (s *settingsWindow) general(p *macos.Page) macos.View {
 			p.Row("메뉴 막대에서 스크롤하면 보이기·숨기기", p.Switch(st.ShowOnScroll, func(on bool) {
 				change(func(st *menubar.Settings) { st.ShowOnScroll = on })
 			})),
+			p.Row("메뉴 막대 빈 곳을 클릭하면 보이기·숨기기", p.Switch(st.ShowOnClick, func(on bool) {
+				change(func(st *menubar.Settings) { st.ShowOnClick = on })
+			})),
 		),
-		p.Label("보인 뒤 정한 시간이 지나면 다시 숨겨요. 스크롤은 위로 하면 보이고 아래로 하면 숨겨요.", macos.TextFootnote),
+		p.Label("보인 뒤 정한 시간이 지나면 다시 숨겨요. 스크롤은 위로 하면 보이고 아래로 하면 숨겨요. 빈 곳은 클릭해도 메뉴나 창이 열리지 않는 곳이에요. 그래서 누르면 아무것도 열지 않고 켜고 끄기만 하는 항목도 함께 반응해요.", macos.TextFootnote),
 		p.Space(12),
 		p.Label("‹ 아이콘", macos.TextHeadline),
 		p.Group(

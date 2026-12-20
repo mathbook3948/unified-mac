@@ -75,3 +75,16 @@ func TestLayoutBarsDrawSystemItemsAsSymbols(t *testing.T) {
 		t.Errorf("hidden bar items %+v", items)
 	}
 }
+
+func TestMenuBarClickOpenedSomething(t *testing.T) {
+	before := map[uint32]int{1: 0, 2: 25}
+	if openedAny(before, map[uint32]int{1: 0}) {
+		t.Error("a window going away counted as opening")
+	}
+	if !openedAny(before, map[uint32]int{1: 0, 2: 25, 9: 101}) {
+		t.Error("a new menu was missed")
+	}
+	if menuOpen(before) || !menuOpen(map[uint32]int{3: 101}) {
+		t.Error("open menus misread")
+	}
+}

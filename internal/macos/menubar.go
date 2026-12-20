@@ -8,6 +8,8 @@ import (
 
 const (
 	eventMaskMouseMoved   = 1 << 5
+	eventMaskLeftMouseDn  = 1 << 1
+	eventTypeLeftMouseDn  = 1
 	eventMaskScrollWheel  = 1 << 22
 	eventMaskLeftMouseUp  = 1 << 2
 	eventMaskRightMouseUp = 1 << 4
@@ -76,17 +78,21 @@ type Monitor struct {
 }
 
 // WatchMouse calls onMove whenever the pointer moves and onScroll with the
-// vertical scroll distance whenever the wheel turns, in any app. Both run
-// on the main thread.
-func WatchMouse(onMove func(), onScroll func(dy float64)) *Monitor {
+// vertical scroll distance whenever the wheel turns, in any app. onClick
+// hears left clicks in other apps, the menu bar included, but not in this
+// one. All run on the main thread.
+func WatchMouse(onMove func(), onScroll func(dy float64), onClick func()) *Monitor {
 	m := &Monitor{}
 	withPool(func() {
 		handle := func(event id) {
-			if objc.Send[uint](event, sel("type")) == eventTypeScrollWheel {
+			switch objc.Send[uint](event, sel("type")) {
+			case eventTypeScrollWheel:
 				onScroll(objc.Send[float64](event, sel("scrollingDeltaY")))
-				return
+			case eventTypeLeftMouseDn:
+				onClick()
+			default:
+				onMove()
 			}
-			onMove()
 		}
 		global := objc.NewBlock(func(_ objc.Block, event id) { handle(event) })
 		local := objc.NewBlock(func(_ objc.Block, event id) id { handle(event); return event })
@@ -94,7 +100,7 @@ func WatchMouse(onMove func(), onScroll func(dy float64)) *Monitor {
 		ns := class("NSEvent")
 		m.blocks = []objc.Block{global, local}
 		for _, mon := range []id{
-			ns.Send(sel("addGlobalMonitorForEventsMatchingMask:handler:"), mask, global),
+			ns.Send(sel("addGlobalMonitorForEventsMatchingMask:handler:"), mask|eventMaskLeftMouseDn, global),
 			ns.Send(sel("addLocalMonitorForEventsMatchingMask:handler:"), mask, local),
 		} {
 			if mon != 0 {
