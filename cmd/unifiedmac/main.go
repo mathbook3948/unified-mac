@@ -119,7 +119,9 @@ func main() {
 	macos.Run(func() {
 		macos.SetAccessory()
 		m.icon = macos.NewStatusItem("UnifiedMac")
-		m.icon.SetImage(menuBarIcon, 22, 16, "UnifiedMac")
+		if err := m.icon.SetImage(menuBarIcon, "UnifiedMac"); err != nil {
+			log.Print(err)
+		}
 		m.popover = macos.NewPopover()
 		m.icon.SetAction(func(bool) { m.toggleDashboard() })
 		if err := keymap.Apply(cfg.Keyboards); err != nil {

@@ -1,5 +1,10 @@
 package macos
 
+import (
+	"bytes"
+	"image/png"
+)
+
 const variableLength = -1.0
 
 // StatusItem is one item in the menu bar.
@@ -20,14 +25,19 @@ func NewStatusItem(autosaveName string) *StatusItem {
 	return s
 }
 
-// SetImage shows a PNG as the item's icon, w by h points, drawn in the
-// menu bar's text color.
-func (s *StatusItem) SetImage(png []byte, w, h float64, description string) {
+// SetImage shows a PNG drawn at 2x as the item's icon, in the menu bar's
+// text color.
+func (s *StatusItem) SetImage(data []byte, description string) error {
+	px, err := png.DecodeConfig(bytes.NewReader(data))
+	if err != nil {
+		return err
+	}
 	withPool(func() {
-		img := imageFromPNG(png)
-		img.Send(sel("setSize:"), size{w, h})
+		img := imageFromPNG(data)
+		img.Send(sel("setSize:"), size{float64(px.Width) / 2, float64(px.Height) / 2})
 		img.Send(sel("setTemplate:"), true)
 		img.Send(sel("setAccessibilityDescription:"), nsString(description))
 		s.id.Send(sel("button")).Send(sel("setImage:"), img)
 	})
+	return nil
 }
