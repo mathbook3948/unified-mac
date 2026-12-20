@@ -40,7 +40,7 @@ func newStore(t *testing.T) *memStore {
 
 func TestApplyHidesAndShowsBack(t *testing.T) {
 	s := newStore(t)
-	h := NewHider(s, filepath.Join(t.TempDir(), "hidden.json"))
+	h := NewHider(s, NewJournal(filepath.Join(t.TempDir(), "hidden.json")))
 	if _, err := h.Apply([]string{"com.a"}); err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +57,7 @@ func TestApplyHidesAndShowsBack(t *testing.T) {
 
 func TestApplyLeavesAppsTheUserTurnedOffAlone(t *testing.T) {
 	s := newStore(t)
-	h := NewHider(s, filepath.Join(t.TempDir(), "hidden.json"))
+	h := NewHider(s, NewJournal(filepath.Join(t.TempDir(), "hidden.json")))
 	h.Apply([]string{"com.user"})
 	h.Apply(nil)
 	if allowed(t, s, "com.user") {
@@ -67,7 +67,7 @@ func TestApplyLeavesAppsTheUserTurnedOffAlone(t *testing.T) {
 
 func TestApplyWritesOnlyWhenSomethingChanges(t *testing.T) {
 	s := newStore(t)
-	h := NewHider(s, filepath.Join(t.TempDir(), "hidden.json"))
+	h := NewHider(s, NewJournal(filepath.Join(t.TempDir(), "hidden.json")))
 	h.Apply([]string{"com.a"})
 	h.Apply([]string{"com.a"})
 	if s.writes != 1 {
@@ -77,7 +77,7 @@ func TestApplyWritesOnlyWhenSomethingChanges(t *testing.T) {
 
 func TestApplyReportsUnlistedApps(t *testing.T) {
 	s := newStore(t)
-	h := NewHider(s, filepath.Join(t.TempDir(), "hidden.json"))
+	h := NewHider(s, NewJournal(filepath.Join(t.TempDir(), "hidden.json")))
 	unlisted, err := h.Apply([]string{"com.a", "com.notrunning"})
 	if err != nil {
 		t.Fatal(err)
@@ -90,9 +90,9 @@ func TestApplyReportsUnlistedApps(t *testing.T) {
 func TestJournalUndoesHidingAfterACrash(t *testing.T) {
 	s := newStore(t)
 	journal := filepath.Join(t.TempDir(), "hidden.json")
-	NewHider(s, journal).Apply([]string{"com.a", "com.b"})
+	NewHider(s, NewJournal(journal)).Apply([]string{"com.a", "com.b"})
 
-	h := NewHider(s, journal)
+	h := NewHider(s, NewJournal(journal))
 	if _, err := h.Apply(nil); err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +106,7 @@ func TestJournalUndoesHidingAfterACrash(t *testing.T) {
 
 func TestApplyShowsAnAppThatWasUnlistedForAWhile(t *testing.T) {
 	s := newStore(t)
-	h := NewHider(s, filepath.Join(t.TempDir(), "hidden.json"))
+	h := NewHider(s, NewJournal(filepath.Join(t.TempDir(), "hidden.json")))
 	if _, err := h.Apply([]string{"com.a"}); err != nil {
 		t.Fatal(err)
 	}
@@ -127,7 +127,7 @@ func TestApplyShowsAnAppThatWasUnlistedForAWhile(t *testing.T) {
 func TestApplyKeepsTheJournalWhenShowingFails(t *testing.T) {
 	s := newStore(t)
 	journal := filepath.Join(t.TempDir(), "hidden.json")
-	h := NewHider(s, journal)
+	h := NewHider(s, NewJournal(journal))
 	if _, err := h.Apply([]string{"com.a"}); err != nil {
 		t.Fatal(err)
 	}
@@ -136,7 +136,7 @@ func TestApplyKeepsTheJournalWhenShowingFails(t *testing.T) {
 		t.Fatal("Apply(nil) succeeded with a failing store")
 	}
 	s.fail = nil
-	if _, err := NewHider(s, journal).Apply(nil); err != nil {
+	if _, err := NewHider(s, NewJournal(journal)).Apply(nil); err != nil {
 		t.Fatal(err)
 	}
 	if !allowed(t, s, "com.a") {

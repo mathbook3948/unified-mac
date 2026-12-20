@@ -32,7 +32,7 @@ const (
 
 func TestSystemHiderPutsBackWhatItReplaced(t *testing.T) {
 	prefs := fakePrefs{"Sound": 18}
-	h := NewSystemHider(prefs, filepath.Join(t.TempDir(), "system.json"))
+	h := NewSystemHider(prefs, NewJournal(filepath.Join(t.TempDir(), "system.json")))
 	if _, err := h.Apply([]string{wifi, sound, "com.example.app"}); err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +55,7 @@ func TestSystemHiderPutsBackWhatItReplaced(t *testing.T) {
 
 func TestSystemHiderLeavesItemsTheUserHid(t *testing.T) {
 	prefs := fakePrefs{"Display": SystemHidden}
-	h := NewSystemHider(prefs, filepath.Join(t.TempDir(), "system.json"))
+	h := NewSystemHider(prefs, NewJournal(filepath.Join(t.TempDir(), "system.json")))
 	h.Apply([]string{display})
 	h.Apply(nil)
 	if prefs["Display"] != SystemHidden {
@@ -70,7 +70,7 @@ func TestSystemHiderLeavesItemsTheUserHid(t *testing.T) {
 
 func TestSystemHiderLetsGoWhenTheUserShowsItAgain(t *testing.T) {
 	prefs := fakePrefs{"Sound": 2}
-	h := NewSystemHider(prefs, filepath.Join(t.TempDir(), "system.json"))
+	h := NewSystemHider(prefs, NewJournal(filepath.Join(t.TempDir(), "system.json")))
 	h.Apply([]string{sound})
 	prefs["Sound"] = 18
 	h.Apply(nil)
@@ -82,8 +82,8 @@ func TestSystemHiderLetsGoWhenTheUserShowsItAgain(t *testing.T) {
 func TestSystemHiderUndoesACrashAtTheNextLaunch(t *testing.T) {
 	journal := filepath.Join(t.TempDir(), "system.json")
 	prefs := fakePrefs{"Sound": 18}
-	NewSystemHider(prefs, journal).Apply([]string{sound})
-	next := NewSystemHider(prefs, journal)
+	NewSystemHider(prefs, NewJournal(journal)).Apply([]string{sound})
+	next := NewSystemHider(prefs, NewJournal(journal))
 	if _, err := next.Apply(nil); err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +94,7 @@ func TestSystemHiderUndoesACrashAtTheNextLaunch(t *testing.T) {
 
 func TestSystemHiderListsPresentItems(t *testing.T) {
 	prefs := fakePrefs{"Bluetooth": 18, "Sound": SystemHidden}
-	h := NewSystemHider(prefs, filepath.Join(t.TempDir(), "system.json"))
+	h := NewSystemHider(prefs, NewJournal(filepath.Join(t.TempDir(), "system.json")))
 	var ids []string
 	for _, item := range h.Present() {
 		ids = append(ids, item.ID)
@@ -116,8 +116,8 @@ func TestSplitHidesSystemItemsWithoutTheAppList(t *testing.T) {
 	dir := t.TempDir()
 	prefs := fakePrefs{}
 	s := Split{
-		Apps:   NewHider(failingStore{}, filepath.Join(dir, "apps.json")),
-		System: NewSystemHider(prefs, filepath.Join(dir, "system.json")),
+		Apps:   NewHider(failingStore{}, NewJournal(filepath.Join(dir, "apps.json"))),
+		System: NewSystemHider(prefs, NewJournal(filepath.Join(dir, "system.json"))),
 	}
 	_, err := s.Apply([]string{wifi, "com.example.app"})
 	if err == nil {
@@ -134,11 +134,11 @@ func TestSystemHiderHidesNothingItCannotRecord(t *testing.T) {
 		t.Fatal(err)
 	}
 	prefs := fakePrefs{"Sound": 18}
-	h := NewSystemHider(prefs, filepath.Join(t.TempDir(), "system.json"))
+	h := NewSystemHider(prefs, NewJournal(filepath.Join(t.TempDir(), "system.json")))
 	if _, err := h.Apply(nil); err != nil {
 		t.Fatal(err)
 	}
-	h.journal = filepath.Join(blocker, "system.json")
+	h.journal.path = filepath.Join(blocker, "system.json")
 	if _, err := h.Apply([]string{sound}); err == nil {
 		t.Fatal("Apply succeeded without a journal")
 	}

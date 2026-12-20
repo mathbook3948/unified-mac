@@ -6,7 +6,6 @@ import (
 	"log"
 	"os"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"fyne.io/fyne/v2"
@@ -67,12 +66,12 @@ type Bar struct {
 }
 
 // New prepares menu bar hiding. self is this app's bundle ID, which is
-// never hidden. journal is where it remembers what it hid; the system
-// items it hid go in a file beside it.
+// never hidden. journal is the file where it remembers what it hid.
 func New(a fyne.App, self string, settings menubar.Settings, access []byte, journal string, save Saver) *Bar {
 	store := prefStore{domain: AllowListDomain()}
-	hider := menubar.NewHider(store, journal)
-	system := menubar.NewSystemHider(controlCenterPrefs{}, strings.TrimSuffix(journal, ".json")+"-system.json")
+	j := menubar.NewJournal(journal)
+	hider := menubar.NewHider(store, j)
+	system := menubar.NewSystemHider(controlCenterPrefs{}, j)
 	b := &Bar{app: a, self: self, store: store, hider: hider, system: system, access: access, save: save}
 	b.snaps.dir = filepath.Join(filepath.Dir(journal), "menubar-items")
 	b.sections = menubar.NewSections(b, settings)

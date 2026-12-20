@@ -1,11 +1,6 @@
 package menubar
 
 import (
-	"encoding/json"
-	"errors"
-	"io/fs"
-	"os"
-	"path/filepath"
 	"slices"
 )
 
@@ -15,20 +10,18 @@ type Store interface {
 	Write(data []byte) error
 }
 
-// Hider switches apps off and back on. It remembers in a journal file
-// which apps it switched off, so it never switches on an app the user
-// turned off in System Settings, and so a crash or force quit is undone at
-// the next launch.
+// Hider switches apps off and back on. It remembers in the journal which
+// apps it switched off, so it never switches on an app the user turned off
+// in System Settings, and so a crash or force quit is undone at the next
+// launch.
 type Hider struct {
 	store   Store
-	journal string
-	off     map[string]bool
-	loaded  bool
+	journal *Journal
 }
 
-// NewHider keeps its journal at journalPath.
-func NewHider(store Store, journalPath string) *Hider {
-	return &Hider{store: store, journal: journalPath, off: map[string]bool{}}
+// NewHider records what it hides in journal.
+func NewHider(store Store, journal *Journal) *Hider {
+	return &Hider{store: store, journal: journal}
 }
 
 // Apply hides exactly the apps in hide and shows every app it hid before
@@ -37,7 +30,7 @@ func NewHider(store Store, journalPath string) *Hider {
 // stays in the journal until the list showing it again is written, and
 // while MenuBarAgent does not list it, so a later Apply can still show it.
 func (h *Hider) Apply(hide []string) (unlisted []string, err error) {
-	if err := h.load(); err != nil {
+	if err := h.journal.load(); err != nil {
 		return nil, err
 	}
 	data, err := h.store.Read()
@@ -56,12 +49,12 @@ func (h *Hider) Apply(hide []string) (unlisted []string, err error) {
 			unlisted = append(unlisted, id)
 		case allowed:
 			list.SetAllowed(id, false)
-			h.off[id] = true
+			h.journal.apps[id] = true
 			changed = true
 		}
 	}
 	var shown []string
-	for id := range h.off {
+	for id := range h.journal.apps {
 		if slices.Contains(hide, id) {
 			continue
 		}
@@ -72,7 +65,7 @@ func (h *Hider) Apply(hide []string) (unlisted []string, err error) {
 		changed = changed || c
 		shown = append(shown, id)
 	}
-	if err := h.save(); err != nil {
+	if err := h.journal.save(); err != nil {
 		return unlisted, err
 	}
 	if changed {
@@ -88,53 +81,17 @@ func (h *Hider) Apply(hide []string) (unlisted []string, err error) {
 		return unlisted, nil
 	}
 	for _, id := range shown {
-		delete(h.off, id)
+		delete(h.journal.apps, id)
 	}
-	return unlisted, h.save()
+	return unlisted, h.journal.save()
 }
 
 // Hidden lists the apps this Hider has switched off, sorted.
 func (h *Hider) Hidden() []string {
-	ids := make([]string, 0, len(h.off))
-	for id := range h.off {
+	ids := make([]string, 0, len(h.journal.apps))
+	for id := range h.journal.apps {
 		ids = append(ids, id)
 	}
 	slices.Sort(ids)
 	return ids
-}
-
-func (h *Hider) load() error {
-	if h.loaded {
-		return nil
-	}
-	data, err := os.ReadFile(h.journal)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
-	}
-	if err == nil {
-		var ids []string
-		if err := json.Unmarshal(data, &ids); err != nil {
-			return err
-		}
-		for _, id := range ids {
-			h.off[id] = true
-		}
-	}
-	h.loaded = true
-	return nil
-}
-
-func (h *Hider) save() error {
-	data, err := json.Marshal(h.Hidden())
-	if err != nil {
-		return err
-	}
-	if err := os.MkdirAll(filepath.Dir(h.journal), 0o755); err != nil {
-		return err
-	}
-	tmp := h.journal + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, h.journal)
 }
