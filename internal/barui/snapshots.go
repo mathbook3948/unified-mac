@@ -7,6 +7,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -69,11 +70,23 @@ func canCapture() bool {
 	return macos.ScreenCaptureAllowed() && macos.AccessibilityAllowed(false)
 }
 
+const minCapturedItemWidth = 6
+
 func (b *Bar) captureSoon() {
 	if b.snaps.pending != nil {
 		b.snaps.pending.Stop()
 	}
 	b.snaps.pending = time.AfterFunc(captureSettle, func() { fyne.Do(b.captureItems) })
+}
+
+func unmovedDuringCapture(pngs map[string][]byte, before, after map[string][]macos.Frame) map[string][]byte {
+	kept := map[string][]byte{}
+	for id, png := range pngs {
+		if slices.Equal(before[id], after[id]) {
+			kept[id] = png
+		}
+	}
+	return kept
 }
 
 func (b *Bar) captureItems() {
@@ -86,14 +99,24 @@ func (b *Bar) captureItems() {
 		return
 	}
 	delete(frames, b.self)
+	for id, fs := range frames {
+		if !slices.ContainsFunc(fs, func(f macos.Frame) bool { return f.W >= minCapturedItemWidth }) {
+			delete(frames, id)
+		}
+	}
 	b.snaps.captured = time.Now()
 	macos.CaptureMenuBarItems(frames, func(pngs map[string][]byte, err error) {
+		after, ferr := macos.DrawnMenuBarItems()
 		fyne.Do(func() {
 			if err != nil {
 				log.Printf("menu bar: %v", err)
 				return
 			}
-			if b.snaps.put(pngs) && b.settings != nil {
+			if ferr != nil {
+				log.Printf("menu bar: item frames: %v", ferr)
+				return
+			}
+			if b.snaps.put(unmovedDuringCapture(pngs, frames, after)) && b.settings != nil {
 				b.settings.Refresh()
 			}
 		})
