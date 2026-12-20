@@ -19,7 +19,7 @@ run = [
 description = "Build build/UnifiedMac.app"
 run = [
   "mkdir -p build/UnifiedMac.app/Contents/MacOS",
-  "cp .github/assets/Info.plist build/UnifiedMac.app/Contents/Info.plist",
+  "cp cmd/unifiedmac/Info.plist build/UnifiedMac.app/Contents/Info.plist",
   "go build -o build/UnifiedMac.app/Contents/MacOS/UnifiedMac ./cmd/unifiedmac",
   "codesign --force --sign - build/UnifiedMac.app",
 ]

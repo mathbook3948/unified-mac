@@ -1,61 +1,37 @@
 package macos
 
-// MenuItem describes one row of a menu. A separator ignores the other fields.
+// MenuItem describes one row of a menu. A row without OnClick shows as
+// disabled.
 type MenuItem struct {
-	Title     string
-	Key       string
-	Checked   bool
-	Disabled  bool
-	Separator bool
-	OnClick   func()
-	Submenu   []MenuItem
+	Title   string
+	Key     string
+	OnClick func()
 }
 
-// Menu is an NSMenu whose rows call Go functions.
-type Menu struct {
-	ID   ID
+type menu struct {
+	id   id
 	tags []int
 }
 
-// NewMenu builds an NSMenu from items.
-func NewMenu(items []MenuItem) *Menu {
-	m := &Menu{}
-	m.ID = m.build(items)
-	m.ID.Send(Sel("retain"))
-	return m
-}
-
-func (m *Menu) build(items []MenuItem) ID {
-	menu := Class("NSMenu").Send(Sel("alloc")).Send(Sel("init")).Send(Sel("autorelease"))
-	menu.Send(Sel("setAutoenablesItems:"), false)
+func newMenu(items []MenuItem) *menu {
+	m := &menu{id: class("NSMenu").Send(sel("alloc")).Send(sel("init"))}
+	m.id.Send(sel("setAutoenablesItems:"), false)
 	for _, it := range items {
-		if it.Separator {
-			menu.Send(Sel("addItem:"), Class("NSMenuItem").Send(Sel("separatorItem")))
-			continue
-		}
-		row := Class("NSMenuItem").Send(Sel("alloc")).Send(
-			Sel("initWithTitle:action:keyEquivalent:"), String(it.Title), 0, String(it.Key),
-		).Send(Sel("autorelease"))
+		row := class("NSMenuItem").Send(sel("alloc")).Send(
+			sel("initWithTitle:action:keyEquivalent:"), nsString(it.Title), 0, nsString(it.Key),
+		).Send(sel("autorelease"))
 		if it.OnClick != nil {
 			m.tags = append(m.tags, bindAction(row, it.OnClick))
 		}
-		if it.Checked {
-			row.Send(Sel("setState:"), 1)
-		}
-		row.Send(Sel("setEnabled:"), !it.Disabled)
-		if len(it.Submenu) > 0 {
-			row.Send(Sel("setSubmenu:"), m.build(it.Submenu))
-		}
-		menu.Send(Sel("addItem:"), row)
+		row.Send(sel("setEnabled:"), it.OnClick != nil)
+		m.id.Send(sel("addItem:"), row)
 	}
-	return menu
+	return m
 }
 
-// Release frees the menu and its Go callbacks.
-func (m *Menu) Release() {
+func (m *menu) release() {
 	for _, tag := range m.tags {
 		unbindAction(tag)
 	}
-	m.tags = nil
-	m.ID.Send(Sel("release"))
+	m.id.Send(sel("release"))
 }

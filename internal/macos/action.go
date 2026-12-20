@@ -12,11 +12,11 @@ var actions = struct {
 	next int
 }{fns: map[int]func(){}, next: 1}
 
-var actionTarget = sync.OnceValue(func() ID {
-	class, err := objc.RegisterClass("UMActionTarget", objc.GetClass("NSObject"), nil, nil, []objc.MethodDef{{
-		Cmd: Sel("fire:"),
-		Fn: func(_ ID, _ objc.SEL, sender ID) {
-			tag := objc.Send[int](sender, Sel("tag"))
+var actionTarget = sync.OnceValue(func() id {
+	cls, err := objc.RegisterClass("UMActionTarget", objc.GetClass("NSObject"), nil, nil, []objc.MethodDef{{
+		Cmd: sel("fire:"),
+		Fn: func(_ id, _ objc.SEL, sender id) {
+			tag := objc.Send[int](sender, sel("tag"))
 			actions.Lock()
 			fn := actions.fns[tag]
 			actions.Unlock()
@@ -28,19 +28,18 @@ var actionTarget = sync.OnceValue(func() ID {
 	if err != nil {
 		panic("macos: register action target: " + err.Error())
 	}
-	return ID(class).Send(Sel("new"))
+	return id(cls).Send(sel("new"))
 })
 
-func bindAction(control ID, fn func()) int {
-	loadFrameworks()
+func bindAction(control id, fn func()) int {
 	actions.Lock()
 	tag := actions.next
 	actions.next++
 	actions.fns[tag] = fn
 	actions.Unlock()
-	control.Send(Sel("setTag:"), tag)
-	control.Send(Sel("setTarget:"), actionTarget())
-	control.Send(Sel("setAction:"), Sel("fire:"))
+	control.Send(sel("setTag:"), tag)
+	control.Send(sel("setTarget:"), actionTarget())
+	control.Send(sel("setAction:"), sel("fire:"))
 	return tag
 }
 

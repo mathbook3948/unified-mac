@@ -1,6 +1,7 @@
 // Package macos calls AppKit and Foundation from pure Go through purego.
-// AppKit calls must run on the main thread, so callers use it inside fyne.Do
-// or a Fyne lifecycle callback.
+// Every exported function must run on the main thread, inside fyne.Do or a
+// Fyne lifecycle callback. Each one drains its own autorelease pool, because
+// Fyne calls back outside any pool and the main thread never drains its own.
 package macos
 
 import (
@@ -10,12 +11,13 @@ import (
 	"github.com/ebitengine/purego/objc"
 )
 
-// ID is an Objective-C object pointer.
-type ID = objc.ID
+type id = objc.ID
 
-const (
-	utf8Encoding              = 4
-	activationPolicyAccessory = 1
+const activationPolicyAccessory = 1
+
+var (
+	autoreleasePoolPush func() uintptr
+	autoreleasePoolPop  func(uintptr)
 )
 
 var loadFrameworks = sync.OnceFunc(func() {
@@ -27,12 +29,24 @@ var loadFrameworks = sync.OnceFunc(func() {
 			panic("macos: load " + path + ": " + err.Error())
 		}
 	}
+	libobjc, err := purego.Dlopen("/usr/lib/libobjc.A.dylib", purego.RTLD_GLOBAL|purego.RTLD_NOW)
+	if err != nil {
+		panic("macos: load libobjc: " + err.Error())
+	}
+	purego.RegisterLibFunc(&autoreleasePoolPush, libobjc, "objc_autoreleasePoolPush")
+	purego.RegisterLibFunc(&autoreleasePoolPop, libobjc, "objc_autoreleasePoolPop")
 })
+
+func withPool(fn func()) {
+	loadFrameworks()
+	pool := autoreleasePoolPush()
+	defer autoreleasePoolPop(pool)
+	fn()
+}
 
 var selectors sync.Map
 
-// Sel returns the selector with this name.
-func Sel(name string) objc.SEL {
+func sel(name string) objc.SEL {
 	if s, ok := selectors.Load(name); ok {
 		return s.(objc.SEL)
 	}
@@ -41,29 +55,17 @@ func Sel(name string) objc.SEL {
 	return s
 }
 
-// Class returns the class with this name.
-func Class(name string) ID {
-	loadFrameworks()
-	return ID(objc.GetClass(name))
+func class(name string) id {
+	return id(objc.GetClass(name))
 }
 
-// String returns an autoreleased NSString holding s.
-func String(s string) ID {
-	return Class("NSString").Send(Sel("stringWithUTF8String:"), s+"\x00")
-}
-
-// GoString returns the text of an NSString.
-func GoString(ns ID) string {
-	if ns == 0 {
-		return ""
-	}
-	n := objc.Send[uint](ns, Sel("lengthOfBytesUsingEncoding:"), utf8Encoding)
-	buf := make([]byte, n+1)
-	objc.Send[bool](ns, Sel("getCString:maxLength:encoding:"), &buf[0], uint(len(buf)), utf8Encoding)
-	return string(buf[:n])
+func nsString(s string) id {
+	return class("NSString").Send(sel("stringWithUTF8String:"), s)
 }
 
 // SetAccessory runs the app as a menu bar app, with no Dock icon.
 func SetAccessory() {
-	Class("NSApplication").Send(Sel("sharedApplication")).Send(Sel("setActivationPolicy:"), activationPolicyAccessory)
+	withPool(func() {
+		class("NSApplication").Send(sel("sharedApplication")).Send(sel("setActivationPolicy:"), activationPolicyAccessory)
+	})
 }
