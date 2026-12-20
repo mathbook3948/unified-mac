@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-func TestChargeLimitReadsBackWhatWasSet(t *testing.T) {
+func TestSettingTheCurrentChargeLimitKeepsIt(t *testing.T) {
 	var limits []int
 	var before int
 	var err error
@@ -35,6 +35,14 @@ func TestChargeLimitReadsBackWhatWasSet(t *testing.T) {
 	if after != before {
 		t.Errorf("after setting %d%%, ChargeLimit() = %d", before, after)
 	}
+}
+
+func TestHasBatteryAsksIOKit(t *testing.T) {
+	battery, err := hasBattery()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("built-in battery: %v", battery)
 }
 
 func TestSetChargeLimitRefusesAnUnlistedPercent(t *testing.T) {

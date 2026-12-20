@@ -12,7 +12,18 @@ import (
 // NoChargeLimit is the limit that charges the battery to full.
 const NoChargeLimit = 100
 
+// ErrNoBattery is the error ChargeLimits returns on a Mac with no built-in
+// battery, such as a desktop or a virtual machine.
+var ErrNoBattery = errors.New("this Mac has no built-in battery")
+
 var chargeClient = sync.OnceValues(func() (id, error) {
+	battery, err := hasBattery()
+	if err != nil {
+		return 0, err
+	}
+	if !battery {
+		return 0, ErrNoBattery
+	}
 	const path = "/System/Library/PrivateFrameworks/PowerUI.framework/PowerUI"
 	if _, err := purego.Dlopen(path, purego.RTLD_GLOBAL|purego.RTLD_NOW); err != nil {
 		return 0, fmt.Errorf("load PowerUI: %w", err)
@@ -24,6 +35,30 @@ var chargeClient = sync.OnceValues(func() (id, error) {
 	return cls.Send(sel("alloc")).Send(sel("initWithClientName:"), nsString("UnifiedMac")), nil
 })
 
+// hasBattery reports whether IOKit has a smart battery service. PowerUI
+// lists charge limits even on a Mac without one, then fails to set them.
+func hasBattery() (bool, error) {
+	kit, err := purego.Dlopen("/System/Library/Frameworks/IOKit.framework/IOKit", purego.RTLD_GLOBAL|purego.RTLD_NOW)
+	if err != nil {
+		return false, fmt.Errorf("load IOKit: %w", err)
+	}
+	var (
+		serviceMatching    func(name string) uintptr
+		getMatchingService func(mainPort uint32, matching uintptr) uint32
+		objectRelease      func(object uint32) int32
+	)
+	purego.RegisterLibFunc(&serviceMatching, kit, "IOServiceMatching")
+	purego.RegisterLibFunc(&getMatchingService, kit, "IOServiceGetMatchingService")
+	purego.RegisterLibFunc(&objectRelease, kit, "IOObjectRelease")
+	// IOServiceGetMatchingService takes ownership of the matching dictionary.
+	service := getMatchingService(0, serviceMatching("AppleSmartBattery"))
+	if service == 0 {
+		return false, nil
+	}
+	objectRelease(service)
+	return true, nil
+}
+
 func nsError(err id) error {
 	if err == 0 {
 		return errors.New("failed with no error")
@@ -32,7 +67,7 @@ func nsError(err id) error {
 }
 
 // ChargeLimits lists the limits this Mac accepts, in percent, ending with
-// NoChargeLimit.
+// NoChargeLimit. It returns ErrNoBattery on a Mac with no built-in battery.
 func ChargeLimits() ([]int, error) {
 	var limits []int
 	var err error
@@ -92,6 +127,13 @@ func SetChargeLimit(percent int) error {
 	}
 	if !slices.Contains(limits, percent) {
 		return fmt.Errorf("charge limit %d%% is not one of %v", percent, limits)
+	}
+	current, err := ChargeLimit()
+	if err != nil {
+		return err
+	}
+	if current == percent {
+		return nil
 	}
 	withPool(func() {
 		client, _ := chargeClient()

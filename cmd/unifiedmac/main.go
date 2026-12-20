@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"log"
 	"strconv"
 
@@ -20,18 +21,25 @@ type menuBar struct {
 }
 
 func (m *menuBar) refresh() {
-	m.icon.SetMenu([]macos.MenuItem{
+	items := []macos.MenuItem{
 		{Title: "잠자기 방지", Checked: m.awake != nil, OnClick: m.toggleAwake},
-		m.chargeRow(),
-		{Title: "UnifiedMac 종료", Key: "q", OnClick: m.app.Quit},
-	})
+	}
+	if row, ok := m.chargeRow(); ok {
+		items = append(items, row)
+	}
+	items = append(items, macos.MenuItem{Title: "UnifiedMac 종료", Key: "q", OnClick: m.app.Quit})
+	m.icon.SetMenu(items)
 }
 
-func (m *menuBar) chargeRow() macos.MenuItem {
+// chargeRow is the charge limit submenu, or false on a Mac that cannot
+// limit charging.
+func (m *menuBar) chargeRow() (macos.MenuItem, bool) {
 	limits, err := macos.ChargeLimits()
 	if err != nil {
-		log.Print(err)
-		return macos.MenuItem{Title: "충전 제한 없음"}
+		if !errors.Is(err, macos.ErrNoBattery) {
+			log.Print(err)
+		}
+		return macos.MenuItem{}, false
 	}
 	current, err := macos.ChargeLimit()
 	if err != nil {
@@ -50,7 +58,7 @@ func (m *menuBar) chargeRow() macos.MenuItem {
 			},
 		})
 	}
-	return row
+	return row, true
 }
 
 func chargeLabel(limit int) string {
