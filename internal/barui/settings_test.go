@@ -1,0 +1,37 @@
+package barui
+
+import (
+	"testing"
+
+	"github.com/mathbook3948/unified-mac/internal/menubar"
+)
+
+func TestLayoutBarsHoldRunningAppsBySection(t *testing.T) {
+	bars := layoutBars([]appRow{
+		{id: "com.b", name: "beta", running: true},
+		{id: "com.a", name: "Alpha", running: true},
+		{id: "com.h", name: "Hidden", running: true, section: menubar.ShowingHidden},
+		{id: "com.x", name: "Stopped", running: false},
+		{id: "com.o", name: "Off", running: true, off: true},
+	})
+	if len(bars) != 3 {
+		t.Fatalf("%d bars, want 3", len(bars))
+	}
+	if got := bars[0].Items; len(got) != 2 || got[0].ID != "com.a" || got[1].ID != "com.b" {
+		t.Errorf("visible bar = %v, want Alpha then beta", got)
+	}
+	if got := bars[1].Items; len(got) != 1 || got[0].ID != "com.h" {
+		t.Errorf("hidden bar = %v", got)
+	}
+	if len(bars[2].Items) != 0 || bars[2].Count != "0개" || bars[0].Count != "2개" {
+		t.Errorf("counts = %q %q", bars[0].Count, bars[2].Count)
+	}
+}
+
+func TestRehideLabels(t *testing.T) {
+	for s, want := range map[int]string{0: "안 함", 15: "15초 뒤", 60: "1분 뒤"} {
+		if got := rehideLabel(s); got != want {
+			t.Errorf("rehideLabel(%d) = %q, want %q", s, got, want)
+		}
+	}
+}
