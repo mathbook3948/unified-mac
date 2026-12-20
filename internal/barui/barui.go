@@ -6,6 +6,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"github.com/mathbook3948/unified-mac/internal/macos"
@@ -98,7 +99,7 @@ func (b *Bar) Start() {
 			log.Printf("menu bar: renew access: %v", err)
 		}
 	}
-	b.monitor = macos.WatchMouse(b.mouseMoved, b.scrolled, b.menuBarClicked)
+	b.watchMouse()
 	b.sections.Apply()
 	b.registerHotkeys()
 	b.captureSoon()
@@ -126,9 +127,19 @@ func (b *Bar) Stop() {
 
 func (b *Bar) reapply() {
 	b.overlay.Refresh()
-	if b.sections.Showing() != menubar.ShowingAll {
-		b.sections.Apply()
+	if b.sections.Showing() == menubar.ShowingAll {
+		return
 	}
+	before := b.hiddenNow()
+	b.sections.Reapply()
+	if !slices.Equal(before, b.hiddenNow()) {
+		b.verifySoon()
+		b.captureSoon()
+	}
+}
+
+func (b *Bar) hiddenNow() []string {
+	return append(b.hider.Hidden(), b.system.Hidden()...)
 }
 
 // ShowHidden opens or closes the strip of hidden items, as clicking an
@@ -137,10 +148,23 @@ func (b *Bar) ShowHidden() {
 	b.toggleStrip(false)
 }
 
-func (b *Bar) mouseMoved() {
-	if !b.sections.Settings().ShowOnHover {
-		return
+func (b *Bar) watchMouse() {
+	if b.monitor != nil {
+		b.monitor.Stop()
 	}
+	st := b.sections.Settings()
+	var move func()
+	if st.ShowOnHover {
+		move = b.mouseMoved
+	}
+	var scroll func(float64)
+	if st.ShowOnScroll {
+		scroll = b.scrolled
+	}
+	b.monitor = macos.WatchMouse(move, scroll, b.menuBarClicked)
+}
+
+func (b *Bar) mouseMoved() {
 	in := macos.MouseInMenuBar()
 	showing := b.sections.Showing() != menubar.ShowingVisible
 	switch {
@@ -164,7 +188,7 @@ func (b *Bar) mouseMoved() {
 }
 
 func (b *Bar) scrolled(dy float64) {
-	if !b.sections.Settings().ShowOnScroll || dy == 0 || !macos.MouseInMenuBar() {
+	if dy == 0 || !macos.MouseInMenuBar() {
 		return
 	}
 	if dy > 0 && b.sections.Showing() == menubar.ShowingVisible {
@@ -260,6 +284,9 @@ func (b *Bar) setSettings(s menubar.Settings) {
 	}
 	if old.Look != s.Look {
 		b.overlay.SetLook(barLook(s.Look))
+	}
+	if b.monitor != nil && (old.ShowOnHover != s.ShowOnHover || old.ShowOnScroll != s.ShowOnScroll) {
+		b.watchMouse()
 	}
 }
 

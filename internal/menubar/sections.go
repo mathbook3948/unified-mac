@@ -117,14 +117,20 @@ func (s *Sections) set(section Section) {
 	s.Apply()
 }
 
-// Apply writes the current state to the app list again. Call it now and
-// then: an app MenuBarAgent lists for the first time starts switched on.
+// Apply writes the current state to the app list and tells OnChange.
 func (s *Sections) Apply() {
-	if _, err := s.hider.Apply(s.hiding()); err != nil && s.OnError != nil {
-		s.OnError(err)
-	}
+	s.Reapply()
 	if s.OnChange != nil {
 		s.OnChange(s.showing)
+	}
+}
+
+// Reapply writes the current state to the app list again without telling
+// OnChange. Call it now and then: an app MenuBarAgent lists for the first
+// time starts switched on.
+func (s *Sections) Reapply() {
+	if _, err := s.hider.Apply(s.hiding()); err != nil && s.OnError != nil {
+		s.OnError(err)
 	}
 }
 
