@@ -34,6 +34,13 @@ func (m *menuBar) general(p *macos.Page) macos.View {
 	if !macos.AccessibilityAllowed(false) {
 		accessibility = p.Button("허용…", false, func() { macos.AccessibilityAllowed(true) })
 	}
+	screen := allowed(p)
+	if !macos.ScreenCaptureAllowed() {
+		screen = p.Button("허용…", false, func() {
+			macos.AskScreenCapture()
+			macos.OpenPrivacySettings("Privacy_ScreenCapture")
+		})
+	}
 	controlCenter := allowed(p)
 	if !m.bar.HasAccess() {
 		controlCenter = p.Button("파일 선택…", false, func() {
@@ -51,9 +58,10 @@ func (m *menuBar) general(p *macos.Page) macos.View {
 		p.Label("권한", macos.TextHeadline),
 		p.Group(
 			p.Row("손쉬운 사용", accessibility),
+			p.Row("화면 기록", screen),
 			p.Row("Control Center 설정 파일", controlCenter),
 		),
-		p.Label("손쉬운 사용은 클립보드 기록에서 바로 붙여넣기, 숨긴 메뉴 막대 항목을 숨긴 채로 열기, 숨기기가 안 먹힐 때 알아서 고치기에 써요. 허용한 뒤 이 창을 다시 열면 반영돼요. Control Center 설정 파일은 앱의 메뉴 막대 항목을 숨기는 데 써요.", macos.TextFootnote),
+		p.Label("손쉬운 사용은 클립보드 기록에서 바로 붙여넣기, 숨긴 메뉴 막대 항목을 숨긴 채로 열기, 숨기기가 안 먹힐 때 알아서 고치기에 써요. 화면 기록은 손쉬운 사용과 함께 메뉴 막대 항목을 실제 모양 그대로 보여 주는 데만 써요. 메뉴 막대만 찍고, 잘라 낸 항목 모양만 저장해요. 허용한 뒤 이 창을 다시 열면 반영돼요. Control Center 설정 파일은 앱의 메뉴 막대 항목을 숨기는 데 써요.", macos.TextFootnote),
 	)
 }
 

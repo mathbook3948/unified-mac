@@ -63,6 +63,7 @@ type Bar struct {
 	verifying  *time.Timer
 	restarted  time.Time
 	recovery   recovery
+	snaps      snapshots
 }
 
 // New prepares menu bar hiding. self is this app's bundle ID, which is
@@ -73,6 +74,7 @@ func New(a fyne.App, self string, settings menubar.Settings, access []byte, jour
 	hider := menubar.NewHider(store, journal)
 	system := menubar.NewSystemHider(controlCenterPrefs{}, strings.TrimSuffix(journal, ".json")+"-system.json")
 	b := &Bar{app: a, self: self, store: store, hider: hider, system: system, access: access, save: save}
+	b.snaps.dir = filepath.Join(filepath.Dir(journal), "menubar-items")
 	b.sections = menubar.NewSections(b, settings)
 	b.sections.Schedule = func(d time.Duration, fn func()) func() {
 		t := time.AfterFunc(d, func() { fyne.Do(fn) })
@@ -81,6 +83,7 @@ func New(a fyne.App, self string, settings menubar.Settings, access []byte, jour
 	b.sections.OnChange = func(menubar.Section) {
 		b.refreshIcon()
 		b.verifySoon()
+		b.captureSoon()
 	}
 	b.sections.OnError = func(err error) { log.Printf("menu bar: %v", err) }
 	return b
@@ -106,6 +109,7 @@ func (b *Bar) Start() {
 	b.sections.Apply()
 	b.refreshIcon()
 	b.registerHotkeys()
+	b.captureSoon()
 	b.overlay.SetLook(barLook(b.sections.Settings().Look))
 	b.ticker = time.NewTicker(reapplyEvery)
 	go func() {
@@ -303,6 +307,13 @@ func (b *Bar) apps() ([]string, *menubar.AllowList) {
 // Apply hides exactly the apps and Apple items in hide. Without access to
 // the app list it hides only the Apple items, which need no access.
 func (b *Bar) Apply(hide []string) ([]string, error) {
+	if b.snaps.holding || b.captureBeforeHiding(hide) {
+		return nil, nil
+	}
+	return b.apply(hide)
+}
+
+func (b *Bar) apply(hide []string) ([]string, error) {
 	if !b.HasAccess() {
 		return b.system.Apply(hide)
 	}
