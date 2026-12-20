@@ -49,6 +49,20 @@ var loadAX = sync.OnceValue(func() error {
 	return nil
 })
 
+// ControlPermission is what System Settings calls the Accessibility
+// permission for apps that are not assistive tools, from macOS 27.3: the
+// Privacy and Security list it is in.
+const ControlPermission = "시스템 및 앱 보호 기능 오버라이드"
+
+// AskAccessibility asks for Accessibility and opens the list in System
+// Settings where the user allows it. From macOS 27.3 macOS shows no prompt
+// and only lists the app under Recently Requested, behind the list's +
+// button.
+func AskAccessibility() {
+	AccessibilityAllowed(true)
+	OpenPrivacySettings("Privacy_Accessibility")
+}
+
 // AccessibilityAllowed reports whether this app may use Accessibility.
 // With ask set, macOS asks the user to allow it if not.
 func AccessibilityAllowed(ask bool) bool {

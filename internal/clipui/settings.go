@@ -145,7 +145,7 @@ func (p *pane) build(pg *macos.Page) macos.View {
 				p.change(func(s *clipboard.Settings) { s.RemoveFormattingByDefault = on })
 			})),
 		),
-		pg.Label("⌥를 누른 채 고르면 붙여넣기를, ⇧를 누른 채 고르면 서식 없애기를 반대로 해요. 붙여넣으려면 손쉬운 사용 권한이 필요해요.", macos.TextFootnote),
+		pg.Label("⌥를 누른 채 고르면 붙여넣기를, ⇧를 누른 채 고르면 서식 없애기를 반대로 해요. 붙여넣으려면 일반에서 "+macos.ControlPermission+"를 허용해야 해요.", macos.TextFootnote),
 		pg.Space(12),
 		pg.Label("개인 정보", macos.TextHeadline),
 		pg.Group(
