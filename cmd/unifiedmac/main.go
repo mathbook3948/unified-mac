@@ -2,6 +2,7 @@ package main
 
 import (
 	"log"
+	"strconv"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/app"
@@ -21,8 +22,42 @@ type menuBar struct {
 func (m *menuBar) refresh() {
 	m.icon.SetMenu([]macos.MenuItem{
 		{Title: "잠자기 방지", Checked: m.awake != nil, OnClick: m.toggleAwake},
+		m.chargeRow(),
 		{Title: "UnifiedMac 종료", Key: "q", OnClick: m.app.Quit},
 	})
+}
+
+func (m *menuBar) chargeRow() macos.MenuItem {
+	limits, err := macos.ChargeLimits()
+	if err != nil {
+		log.Print(err)
+		return macos.MenuItem{Title: "충전 제한 없음"}
+	}
+	current, err := macos.ChargeLimit()
+	if err != nil {
+		log.Print(err)
+	}
+	row := macos.MenuItem{Title: "충전 제한: " + chargeLabel(current)}
+	for _, limit := range limits {
+		row.Items = append(row.Items, macos.MenuItem{
+			Title:   chargeLabel(limit),
+			Checked: limit == current,
+			OnClick: func() {
+				if err := macos.SetChargeLimit(limit); err != nil {
+					log.Print(err)
+				}
+				fyne.Do(m.refresh)
+			},
+		})
+	}
+	return row
+}
+
+func chargeLabel(limit int) string {
+	if limit == macos.NoChargeLimit {
+		return "끔"
+	}
+	return strconv.Itoa(limit) + "%"
 }
 
 func (m *menuBar) toggleAwake() {

@@ -8,8 +8,6 @@ import (
 	"github.com/ebitengine/purego/objc"
 )
 
-const utf8Encoding = 4
-
 func init() {
 	runtime.LockOSThread()
 }
@@ -36,13 +34,6 @@ func onMain(fn func()) {
 		withPool(fn)
 	}
 	<-done
-}
-
-func goString(ns id) string {
-	n := objc.Send[uint](ns, sel("lengthOfBytesUsingEncoding:"), utf8Encoding)
-	buf := make([]byte, n+1)
-	objc.Send[bool](ns, sel("getCString:maxLength:encoding:"), &buf[0], uint(len(buf)), utf8Encoding)
-	return string(buf[:n])
 }
 
 func retainCount(obj id) uint {
@@ -113,5 +104,34 @@ func TestPerformingRowCallsOnClick(t *testing.T) {
 	})
 	if clicked != 1 {
 		t.Errorf("OnClick ran %d times, want 1", clicked)
+	}
+}
+
+func TestSubmenuRowIsEnabledAndRunsItsRows(t *testing.T) {
+	clicked := 0
+	onMain(func() {
+		class("NSApplication").Send(sel("sharedApplication"))
+		m := newMenu([]MenuItem{{Title: "충전 제한", Items: []MenuItem{
+			{Title: "80%", Checked: true, OnClick: func() { clicked++ }},
+		}}})
+		row := m.id.Send(sel("itemAtIndex:"), 0)
+		if !objc.Send[bool](row, sel("isEnabled")) {
+			t.Error("submenu row is disabled")
+		}
+		sub := row.Send(sel("submenu"))
+		if sub == 0 {
+			t.Fatal("row has no submenu")
+		}
+		if got := objc.Send[int](sub.Send(sel("itemAtIndex:"), 0), sel("state")); got != controlStateOn {
+			t.Errorf("submenu row state = %d, want on", got)
+		}
+		sub.Send(sel("performActionForItemAtIndex:"), 0)
+		m.release()
+		if len(actions.fns) != 0 {
+			t.Errorf("%d actions still bound after release", len(actions.fns))
+		}
+	})
+	if clicked != 1 {
+		t.Errorf("submenu OnClick ran %d times, want 1", clicked)
 	}
 }
