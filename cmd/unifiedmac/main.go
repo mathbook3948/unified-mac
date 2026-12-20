@@ -1,6 +1,7 @@
 package main
 
 import (
+	_ "embed"
 	"log"
 	"os"
 	"path/filepath"
@@ -99,6 +100,9 @@ func (m *menuBar) toggleAwake() {
 	})
 }
 
+//go:embed icon/MenuBarIcon.png
+var menuBarIcon []byte
+
 func main() {
 	cfg := loadConfig()
 	clip, err := clipui.New(cfg.Clipboard, clipboardStore())
@@ -115,7 +119,9 @@ func main() {
 	macos.Run(func() {
 		macos.SetAccessory()
 		m.icon = macos.NewStatusItem("UnifiedMac")
-		m.icon.SetSymbol("square.grid.2x2", "UnifiedMac")
+		if err := m.icon.SetImage(menuBarIcon, "UnifiedMac"); err != nil {
+			log.Print(err)
+		}
 		m.popover = macos.NewPopover()
 		m.icon.SetAction(func(bool) { m.toggleDashboard() })
 		if err := keymap.Apply(cfg.Keyboards); err != nil {
