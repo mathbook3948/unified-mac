@@ -61,6 +61,7 @@ type Bar struct {
 	overlay    macos.MenuBarOverlay
 	verifying  *time.Timer
 	restarted  time.Time
+	recovery   recovery
 }
 
 // New prepares menu bar hiding. self is this app's bundle ID, which is
@@ -267,6 +268,7 @@ func (b *Bar) grantAccess() bool {
 func (b *Bar) setSettings(s menubar.Settings) {
 	old := b.sections.Settings()
 	b.sections.SetSettings(s)
+	b.recovery.reset()
 	b.save(s, b.access)
 	if old.HiddenKey != s.HiddenKey || old.AllKey != s.AllKey || old.ListKey != s.ListKey {
 		b.registerHotkeys()

@@ -34,6 +34,30 @@ func stuckApps(hiding, switchedOff []string, allowed allowedFunc, pids func(stri
 	return stuck
 }
 
+type recovery struct {
+	tried  []string
+	gaveUp []string
+}
+
+func (r *recovery) shouldRestart(stuck []string) bool {
+	var fresh []string
+	for _, id := range stuck {
+		switch {
+		case slices.Contains(r.gaveUp, id):
+		case slices.Contains(r.tried, id):
+			r.gaveUp = append(r.gaveUp, id)
+		default:
+			fresh = append(fresh, id)
+		}
+	}
+	r.tried = fresh
+	return len(fresh) > 0
+}
+
+func (r *recovery) reset() {
+	*r = recovery{}
+}
+
 func (b *Bar) verifySoon() {
 	if b.verifying != nil || time.Since(b.restarted) < restartEvery {
 		return
@@ -59,10 +83,20 @@ func (b *Bar) verifyHidden() {
 		return
 	}
 	stuck := stuckApps(b.sections.Hiding(), b.hider.Hidden(), list.Allowed, macos.PIDsOf, drawn)
-	if len(stuck) == 0 {
+	gaveUp := len(b.recovery.gaveUp)
+	restart := b.recovery.shouldRestart(stuck)
+	if len(b.recovery.gaveUp) > gaveUp {
+		log.Printf("menu bar: %v still drawn after restarting MenuBarAgent; not restarting for them again", b.recovery.gaveUp[gaveUp:])
+	}
+	if !restart {
 		return
 	}
-	log.Printf("menu bar: %v still drawn while switched off; restarting MenuBarAgent", stuck)
+	log.Printf("menu bar: %v still drawn while switched off; restarting MenuBarAgent", b.recovery.tried)
+	b.restartAgent()
+}
+
+func (b *Bar) refreshAgent() {
+	b.recovery.reset()
 	b.restartAgent()
 }
 
