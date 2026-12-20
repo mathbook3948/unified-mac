@@ -106,6 +106,13 @@ func NewHistory(size int, items []*Item, pickPin func(free []byte) byte) *Histor
 	return h
 }
 
+// SetSize keeps size unpinned items from now on and returns the items
+// dropped to fit.
+func (h *History) SetSize(size int) []*Item {
+	h.Size = size
+	return h.trim()
+}
+
 // Items returns every item in display order.
 func (h *History) Items() []*Item {
 	return h.items

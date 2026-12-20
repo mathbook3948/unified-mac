@@ -159,3 +159,18 @@ func TestTouchMovesItemToTop(t *testing.T) {
 		t.Errorf("Items = %v, copies = %d; want [a b] and 2", got, a.Copies)
 	}
 }
+
+func TestSetSizeDropsWhatNoLongerFits(t *testing.T) {
+	h := NewHistory(3, nil, firstFree)
+	pinned, _ := h.Add(text("pinned"), "pinned", "", t0)
+	h.TogglePin(pinned.ID)
+	for i, s := range []string{"a", "b", "c"} {
+		h.Add(text(s), s, "", t0.Add(time.Duration(i+1)*time.Second))
+	}
+	if got := titles(h.SetSize(1)); !slices.Equal(got, []string{"b", "a"}) {
+		t.Errorf("dropped = %v, want [b a]", got)
+	}
+	if got := titles(h.Items()); !slices.Equal(got, []string{"pinned", "c"}) {
+		t.Errorf("Items = %v, want [pinned c]", got)
+	}
+}

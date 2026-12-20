@@ -9,21 +9,15 @@ import (
 
 	"github.com/mathbook3948/unified-mac/internal/macos"
 	"github.com/mathbook3948/unified-mac/internal/menubar"
+	"github.com/mathbook3948/unified-mac/internal/settingsui"
 )
 
+// The IDs of the panes Panes makes, for settingsui.Window.Open.
 const (
-	paneLayout = iota
-	paneGeneral
-	paneShortcuts
-	paneAppearance
+	PaneItems   = "menubar.items"
+	PaneShowing = "menubar.showing"
+	PaneLook    = "menubar.look"
 )
-
-var panes = []macos.SidebarPane{
-	paneLayout:     {Title: "레이아웃", Subtitle: "보이는 항목, 숨긴 항목, 항상 숨긴 항목", Symbol: "menubar.rectangle"},
-	paneGeneral:    {Title: "일반", Subtitle: "숨긴 항목을 보이고 다시 숨기는 방법", Symbol: "gearshape"},
-	paneShortcuts:  {Title: "단축키", Subtitle: "어느 앱에서든 쓰는 키보드 단축키", Symbol: "keyboard"},
-	paneAppearance: {Title: "모양", Subtitle: "메뉴 막대 색과 항목 간격", Symbol: "paintbrush"},
-}
 
 type section struct {
 	id    menubar.Section
@@ -79,62 +73,49 @@ func layoutBars(rows []appRow) []macos.LayoutBar {
 	return bars
 }
 
-type settingsWindow struct {
+type pages struct {
 	bar      *Bar
-	native   *macos.SettingsWindow
 	icons    map[string]macos.AppInfo
 	backdrop []byte
 }
 
-// OpenSettings shows the window that sorts apps into sections.
-func (b *Bar) OpenSettings() {
-	if b.window == nil {
-		s := &settingsWindow{bar: b, icons: map[string]macos.AppInfo{}, backdrop: macos.MenuBarBackdrop(800)}
-		s.native = macos.NewSettingsWindow(760, 520, panes, s.show)
-		b.window = s
+// Panes makes the menu bar's settings panes for w, which the menu bar
+// also opens and refreshes.
+func (b *Bar) Panes(w *settingsui.Window) []settingsui.Pane {
+	b.settings = w
+	s := &pages{bar: b, icons: map[string]macos.AppInfo{}}
+	return []settingsui.Pane{
+		{ID: PaneItems, SidebarPane: macos.SidebarPane{Title: "메뉴 막대 항목", Subtitle: "보이는 항목, 숨긴 항목, 항상 숨긴 항목", Symbol: "menubar.rectangle"}, Build: s.layout},
+		{ID: PaneShowing, SidebarPane: macos.SidebarPane{Title: "숨긴 항목 보이기", Subtitle: "숨긴 항목을 보이고 다시 숨기는 방법과 단축키", Symbol: "eye"}, Build: s.showing},
+		{ID: PaneLook, SidebarPane: macos.SidebarPane{Title: "메뉴 막대 모양", Subtitle: "메뉴 막대 색과 항목 간격", Symbol: "paintbrush"}, Build: s.appearance},
 	}
-	b.window.refresh()
-	b.window.native.Show()
 }
 
 func later(fn func()) {
 	go fyne.Do(fn)
 }
 
-func (s *settingsWindow) refresh() {
-	s.show(s.native.Selected())
+func (s *pages) refresh() {
+	s.bar.settings.Refresh()
 }
 
-func (s *settingsWindow) show(pane int) {
-	p := macos.NewPage()
-	var root macos.View
-	switch pane {
-	case paneGeneral:
-		root = s.general(p)
-	case paneShortcuts:
-		root = s.shortcuts(p)
-	case paneAppearance:
-		root = s.appearance(p)
-	default:
-		root = s.layout(p)
-	}
-	s.native.SetPage(pane, p, root)
-}
-
-func (s *settingsWindow) grant() {
+func (s *pages) grant() {
 	later(func() {
-		if s.bar.grantAccess() {
+		if s.bar.GrantAccess() {
 			s.refresh()
 		}
 	})
 }
 
-func (s *settingsWindow) layout(p *macos.Page) macos.View {
+func (s *pages) layout(p *macos.Page) macos.View {
 	move := func(id string, to int) {
 		later(func() {
 			s.bar.setSettings(s.bar.sections.Settings().Move(id, sections[to].id))
 			s.refresh()
 		})
+	}
+	if s.backdrop == nil {
+		s.backdrop = macos.MenuBarBackdrop(800)
 	}
 	var views []macos.View
 	if !s.bar.HasAccess() {
@@ -150,7 +131,7 @@ func (s *settingsWindow) layout(p *macos.Page) macos.View {
 	)...)
 }
 
-func (s *settingsWindow) general(p *macos.Page) macos.View {
+func (s *pages) showing(p *macos.Page) macos.View {
 	st := s.bar.sections.Settings()
 	labels := make([]string, len(rehideChoices))
 	for i, c := range rehideChoices {
@@ -166,14 +147,8 @@ func (s *settingsWindow) general(p *macos.Page) macos.View {
 		edit(&st)
 		s.bar.setSettings(st)
 	}
-	var access macos.View
-	if s.bar.HasAccess() {
-		access = p.HStack(4, p.Symbol("checkmark.circle.fill", 13, "systemGreenColor"), p.Label("허용됨", macos.TextSecondary))
-	} else {
-		access = p.Button("파일 선택…", false, s.grant)
-	}
-	return p.VStack(8,
-		p.Label("숨긴 항목 보이기", macos.TextHeadline),
+	views := []macos.View{
+		p.Label("보이는 방법", macos.TextHeadline),
 		p.Group(
 			p.Row("다시 숨기기", p.PopUp(labels, selected, func(i int) {
 				if i < len(rehideChoices) {
@@ -199,16 +174,17 @@ func (s *settingsWindow) general(p *macos.Page) macos.View {
 			p.Row("오른쪽 클릭", p.Label("숨긴 항목 목록 열기", macos.TextSecondary)),
 		),
 		p.Space(12),
-		p.Label("권한", macos.TextHeadline),
-		p.Group(p.Row("Control Center 설정 파일", access)),
+	}
+	views = append(views, s.shortcuts(p)...)
+	return p.VStack(8, append(views,
 		p.Space(12),
 		p.Label("문제 해결", macos.TextHeadline),
 		p.Group(p.Row("메뉴 막대 다시 불러오기", p.Button("새로고침", false, func() { later(s.bar.refreshAgent) }))),
-		p.Label("숨긴 항목이 그대로 보이거나 새로 연 앱이 레이아웃에 없으면 눌러요. 메뉴 막대가 한 번 깜빡여요. 손쉬운 사용을 허용해 두면, 숨겼는데도 남아 있는 항목을 찾아 30초에 한 번까지 알아서 해요.", macos.TextFootnote),
-	)
+		p.Label("숨긴 항목이 그대로 보이거나 새로 연 앱이 메뉴 막대 항목에 없으면 눌러요. 메뉴 막대가 한 번 깜빡여요. 손쉬운 사용을 허용해 두면, 숨겼는데도 남아 있는 항목을 찾아 30초에 한 번까지 알아서 해요.", macos.TextFootnote),
+	)...)
 }
 
-func (s *settingsWindow) rows() []appRow {
+func (s *pages) rows() []appRow {
 	ids, list := s.bar.apps()
 	hiddenByUs := s.bar.hider.Hidden()
 	settings := s.bar.sections.Settings()
@@ -244,7 +220,7 @@ func (s *settingsWindow) rows() []appRow {
 	return rows
 }
 
-func (s *settingsWindow) shortcuts(p *macos.Page) macos.View {
+func (s *pages) shortcuts(p *macos.Page) []macos.View {
 	st := s.bar.sections.Settings()
 	var rows []macos.View
 	var errs []macos.View
@@ -261,8 +237,7 @@ func (s *settingsWindow) shortcuts(p *macos.Page) macos.View {
 			errs = append(errs, p.Label(err.Error()+" — 다른 앱이 이미 쓰는 단축키일 수 있어요.", macos.TextFootnote))
 		}
 	}
-	views := []macos.View{p.Label("메뉴 막대", macos.TextHeadline), p.Group(rows...)}
+	views := []macos.View{p.Label("단축키", macos.TextHeadline), p.Group(rows...)}
 	views = append(views, errs...)
-	views = append(views, p.Label("단축키 칸을 누른 뒤 ⌘, ⌥, ⌃ 중 하나와 함께 키를 눌러요. Delete는 단축키를 지우고 Esc는 취소해요.", macos.TextFootnote))
-	return p.VStack(8, views...)
+	return append(views, p.Label("단축키 칸을 누른 뒤 ⌘, ⌥, ⌃ 중 하나와 함께 키를 눌러요. Delete는 단축키를 지우고 Esc는 취소해요.", macos.TextFootnote))
 }

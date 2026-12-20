@@ -13,6 +13,7 @@ import (
 
 	"github.com/mathbook3948/unified-mac/internal/macos"
 	"github.com/mathbook3948/unified-mac/internal/menubar"
+	"github.com/mathbook3948/unified-mac/internal/settingsui"
 )
 
 const (
@@ -52,7 +53,7 @@ type Bar struct {
 	icon       *macos.StatusItem
 	monitor    *macos.Monitor
 	ticker     *time.Ticker
-	window     *settingsWindow
+	settings   *settingsui.Window
 	hovered    bool
 	pending    *time.Timer
 	hotkeys    []*macos.Hotkey
@@ -250,7 +251,9 @@ func (b *Bar) cancelPending() {
 	}
 }
 
-func (b *Bar) grantAccess() bool {
+// GrantAccess asks the user to pick Control Center's app list file, and
+// reports whether the list can be read now.
+func (b *Bar) GrantAccess() bool {
 	bookmark, ok := macos.PickFile(AllowListDomain()+".plist",
 		"메뉴 막대 항목을 숨기려면 “group.com.apple.controlcenter.plist”를 선택하세요. UnifiedMac은 이 파일 하나에만 접근해요. 시스템 설정 › 메뉴 막대 › 메뉴 막대에 허용 스위치와 같은 곳이에요.",
 		"허용")

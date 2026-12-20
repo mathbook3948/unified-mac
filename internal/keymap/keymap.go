@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os/exec"
+	"strings"
 )
 
 const (
@@ -40,6 +41,26 @@ var usages = map[Key]uint64{
 	"right_command": 0xe7,
 }
 
+var labels = map[Key]string{
+	"caps_lock":     "Caps Lock",
+	"left_control":  "왼쪽 ⌃",
+	"left_shift":    "왼쪽 ⇧",
+	"left_option":   "왼쪽 ⌥",
+	"left_command":  "왼쪽 ⌘",
+	"right_control": "오른쪽 ⌃",
+	"right_shift":   "오른쪽 ⇧",
+	"right_option":  "오른쪽 ⌥",
+	"right_command": "오른쪽 ⌘",
+}
+
+// Label is how the key is written on screen, such as "오른쪽 ⌘" or "F19".
+func (k Key) Label() string {
+	if l, ok := labels[k]; ok {
+		return l
+	}
+	return strings.ToUpper(string(k))
+}
+
 // Remap makes the key From act as the key To.
 type Remap struct {
 	From Key `json:"from"`
@@ -47,12 +68,13 @@ type Remap struct {
 }
 
 // Keyboard is one keyboard, found by its USB vendor and product IDs, and
-// the keys it remaps.
+// the keys it remaps. An Off keyboard remaps nothing.
 type Keyboard struct {
 	Name      string  `json:"name"`
 	VendorID  int     `json:"vendor_id"`
 	ProductID int     `json:"product_id"`
 	Remaps    []Remap `json:"remaps"`
+	Off       bool    `json:"off,omitempty"`
 }
 
 // BuiltIn is the MacBook's own keyboard with right Command as F19, the key
@@ -69,26 +91,38 @@ type hidMapping struct {
 	Dst uint64 `json:"HIDKeyboardModifierMappingDst"`
 }
 
-// Apply sets every keyboard's remaps, replacing what it had.
+// Apply sets every keyboard's remaps, replacing what it had. An Off
+// keyboard gets none.
 func Apply(keyboards []Keyboard) error {
 	for _, kb := range keyboards {
-		mappings := make([]hidMapping, 0, len(kb.Remaps))
-		for _, r := range kb.Remaps {
-			src, err := usage(r.From)
-			if err != nil {
-				return fmt.Errorf("%s: %w", kb.Name, err)
-			}
-			dst, err := usage(r.To)
-			if err != nil {
-				return fmt.Errorf("%s: %w", kb.Name, err)
-			}
-			mappings = append(mappings, hidMapping{Src: src, Dst: dst})
+		m, err := mappings(kb)
+		if err != nil {
+			return err
 		}
-		if err := setMapping(kb, mappings); err != nil {
+		if err := setMapping(kb, m); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+func mappings(kb Keyboard) ([]hidMapping, error) {
+	out := []hidMapping{}
+	if kb.Off {
+		return out, nil
+	}
+	for _, r := range kb.Remaps {
+		src, err := usage(r.From)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", kb.Name, err)
+		}
+		dst, err := usage(r.To)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", kb.Name, err)
+		}
+		out = append(out, hidMapping{Src: src, Dst: dst})
+	}
+	return out, nil
 }
 
 // Clear removes every keyboard's remaps.
