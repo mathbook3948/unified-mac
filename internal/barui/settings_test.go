@@ -5,6 +5,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/mathbook3948/unified-mac/internal/macos"
 	"github.com/mathbook3948/unified-mac/internal/menubar"
 )
 
@@ -122,5 +123,18 @@ func TestHiddenListHasRunningItemsBySection(t *testing.T) {
 	want := []string{"com.apple.finder", "com.apple.menuextra.wifi", "com.apple.menuextra.sound"}
 	if !slices.Equal(got, want) {
 		t.Errorf("entries %v, want %v", got, want)
+	}
+}
+
+func TestBarLookFollowsTheSettings(t *testing.T) {
+	if l := barLook(menubar.Look{}); len(l.Colors) != 0 || l.BorderWidth != 0 {
+		t.Errorf("default look tints: %+v", l)
+	}
+	l := barLook(menubar.Look{Tint: menubar.TintGradient, Color: "#FF0000", Color2: "#0000FF", Opacity: 0.4, Border: true})
+	if len(l.Colors) != 2 || l.Colors[0] != (macos.RGBA{R: 1, A: 0.4}) || l.Colors[1] != (macos.RGBA{B: 1, A: 0.4}) {
+		t.Errorf("gradient colors %+v", l.Colors)
+	}
+	if l.BorderWidth == 0 || l.Border != (macos.RGBA{R: 1, G: 1, B: 1, A: 1}) {
+		t.Errorf("border %+v", l)
 	}
 }

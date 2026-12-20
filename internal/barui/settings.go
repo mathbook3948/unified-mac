@@ -22,7 +22,7 @@ var panes = []macos.SidebarPane{
 	paneLayout:     {Title: "레이아웃", Subtitle: "보이는 항목, 숨긴 항목, 항상 숨긴 항목", Symbol: "menubar.rectangle"},
 	paneGeneral:    {Title: "일반", Subtitle: "숨긴 항목을 보이고 다시 숨기는 방법", Symbol: "gearshape"},
 	paneShortcuts:  {Title: "단축키", Subtitle: "어느 앱에서든 쓰는 키보드 단축키", Symbol: "keyboard"},
-	paneAppearance: {Title: "모양", Subtitle: "메뉴 막대 항목의 간격", Symbol: "paintbrush"},
+	paneAppearance: {Title: "모양", Subtitle: "메뉴 막대 색과 항목 간격", Symbol: "paintbrush"},
 }
 
 type section struct {

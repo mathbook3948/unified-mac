@@ -299,6 +299,44 @@ func (p *Page) Switch(on bool, changed func(on bool)) View {
 	return v
 }
 
+// ColorWell picks a color, given and reported as red, green and blue from
+// 0 to 1. changed runs as the color changes in the color panel.
+func (p *Page) ColorWell(c RGBA, changed func(RGBA)) View {
+	var v View
+	withPool(func() {
+		w := class("NSColorWell").Send(sel("colorWellWithStyle:"), 1)
+		w.Send(sel("setColor:"), class("NSColor").Send(sel("colorWithSRGBRed:green:blue:alpha:"), c.R, c.G, c.B, 1.0))
+		p.bind(w, func() {
+			srgb := w.Send(sel("color")).Send(sel("colorUsingColorSpace:"), class("NSColorSpace").Send(sel("sRGBColorSpace")))
+			if srgb == 0 {
+				return
+			}
+			changed(RGBA{
+				R: objc.Send[float64](srgb, sel("redComponent")),
+				G: objc.Send[float64](srgb, sel("greenComponent")),
+				B: objc.Send[float64](srgb, sel("blueComponent")),
+				A: 1,
+			})
+		})
+		v = adopt(w)
+		fixed(w, "widthAnchor", colorWellWidth)
+	})
+	return v
+}
+
+// Slider picks a value from lo to hi. changed runs while it is dragged.
+func (p *Page) Slider(value, lo, hi float64, changed func(float64)) View {
+	var v View
+	withPool(func() {
+		sl := class("NSSlider").Send(sel("sliderWithValue:minValue:maxValue:target:action:"), value, lo, hi, id(0), objc.SEL(0))
+		sl.Send(sel("setControlSize:"), 1)
+		p.bind(sl, func() { changed(objc.Send[float64](sl, sel("doubleValue"))) })
+		v = adopt(sl)
+		fixed(sl, "widthAnchor", sliderWidth)
+	})
+	return v
+}
+
 // PopUp is a pop-up button choosing one of options.
 func (p *Page) PopUp(options []string, selected int, changed func(index int)) View {
 	var v View
@@ -552,6 +590,8 @@ func (p *Page) Inset(v View, top, left, bottom, right float64) View {
 
 const (
 	eventMaskKeyDown = 1 << 10
+	colorWellWidth   = 44.0
+	sliderWidth      = 160.0
 	keyCodeEscape    = 53
 	keyCodeDelete    = 51
 )
