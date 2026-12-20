@@ -6,16 +6,10 @@ import (
 	"slices"
 	"strconv"
 
-	"fyne.io/fyne/v2"
-
 	"github.com/mathbook3948/unified-mac/internal/keymap"
 	"github.com/mathbook3948/unified-mac/internal/macos"
 	"github.com/mathbook3948/unified-mac/internal/settingsui"
 )
-
-func later(fn func()) {
-	go fyne.Do(fn)
-}
 
 func allowed(p *macos.Page) macos.View {
 	return p.HStack(4, p.Symbol("checkmark.circle.fill", 13, "systemGreenColor"), p.Label("허용됨", macos.TextSecondary))
@@ -44,7 +38,7 @@ func (m *menuBar) general(p *macos.Page) macos.View {
 	controlCenter := allowed(p)
 	if !m.bar.HasAccess() {
 		controlCenter = p.Button("파일 선택…", false, func() {
-			later(func() {
+			macos.Do(func() {
 				m.bar.GrantAccess()
 				m.settings.Refresh()
 			})
@@ -52,7 +46,7 @@ func (m *menuBar) general(p *macos.Page) macos.View {
 	}
 	return p.VStack(8,
 		p.Label("잠자기 방지", macos.TextHeadline),
-		p.Group(p.Row("잠자기 방지", p.Switch(m.awake != nil, func(bool) { later(m.toggleAwake) }))),
+		p.Group(p.Row("잠자기 방지", p.Switch(m.awake != nil, func(bool) { macos.Do(m.toggleAwake) }))),
 		p.Label("켜 두면 끌 때까지 시간 제한 없이 Mac과 디스플레이가 잠들지 않아요. 메뉴 막대 아이콘에서도 켜고 끌 수 있어요.", macos.TextFootnote),
 		p.Space(12),
 		p.Label("권한", macos.TextHeadline),
@@ -120,7 +114,7 @@ func (m *menuBar) battery(p *macos.Page) macos.View {
 	selected := max(slices.Index(limits, current), 0)
 	views = append(views,
 		p.Group(p.Row("여기까지만 충전", p.PopUp(labels, selected, func(i int) {
-			later(func() {
+			macos.Do(func() {
 				if err := macos.SetChargeLimit(limits[i]); err != nil {
 					log.Print(err)
 				}
@@ -167,7 +161,7 @@ func (m *menuBar) keyboard(p *macos.Page) macos.View {
 	var views []macos.View
 	for i, kb := range m.cfg.Keyboards {
 		rows := []macos.View{p.Row("키 바꾸기", p.Switch(!kb.Off, func(on bool) {
-			later(func() { m.setKeyboardOn(i, on) })
+			macos.Do(func() { m.setKeyboardOn(i, on) })
 		}))}
 		for _, r := range kb.Remaps {
 			rows = append(rows, p.Row(r.From.Label(), p.Label("→ "+remapLabel(r), macos.TextSecondary)))

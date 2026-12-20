@@ -5,8 +5,6 @@ import (
 	"slices"
 	"time"
 
-	"fyne.io/fyne/v2"
-
 	"github.com/mathbook3948/unified-mac/internal/macos"
 	"github.com/mathbook3948/unified-mac/internal/menubar"
 )
@@ -63,7 +61,7 @@ func (b *Bar) verifySoon() {
 		return
 	}
 	b.verifying = time.AfterFunc(verifyAfter, func() {
-		fyne.Do(func() {
+		macos.Do(func() {
 			b.verifying = nil
 			b.verifyHidden()
 		})

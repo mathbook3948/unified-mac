@@ -52,7 +52,7 @@ func (s *pages) changeLook(edit func(*menubar.Look), rebuild bool) {
 	st.Look = look
 	s.bar.setSettings(st)
 	if rebuild {
-		later(s.refresh)
+		macos.Do(s.refresh)
 	}
 }
 

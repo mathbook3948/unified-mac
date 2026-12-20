@@ -1,7 +1,7 @@
 // Package macos calls AppKit and Foundation from pure Go through purego.
-// Every exported function must run on the main thread, inside fyne.Do or a
-// Fyne lifecycle callback. Each one drains its own autorelease pool, because
-// Fyne calls back outside any pool and the main thread never drains its own.
+// Every exported function other than Do must run on the main thread, inside
+// Do or Run's callbacks. Each one drains its own autorelease pool, because
+// callers from Go run outside any pool AppKit set up.
 package macos
 
 import (
