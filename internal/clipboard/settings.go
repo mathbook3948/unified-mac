@@ -6,7 +6,7 @@ import (
 	"slices"
 )
 
-// Settings are the clipboard options, with Maccy's defaults.
+// Settings are the clipboard options.
 type Settings struct {
 	Size                      int      `json:"size"`
 	Hotkey                    string   `json:"hotkey"`
@@ -18,7 +18,7 @@ type Settings struct {
 	IgnoreRegexps             []string `json:"ignore_regexps"`
 }
 
-// DefaultSettings are Maccy's defaults.
+// DefaultSettings are the clipboard options a new install starts with.
 func DefaultSettings() Settings {
 	return Settings{
 		Size:          200,

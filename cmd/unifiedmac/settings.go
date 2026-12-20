@@ -172,6 +172,6 @@ func (m *menuBar) keyboard(p *macos.Page) macos.View {
 		views = append(views, p.Label("바꾸는 키가 없어요.", macos.TextSecondary))
 	}
 	return p.VStack(8, append(views,
-		p.Label("F19는 이 Mac에서 입력 소스(한/영)를 바꾸는 키예요. Karabiner가 켜져 있으면 키보드를 Karabiner가 잡고 있어서 적용되지 않아요. 외장 키보드는 설정 파일 config.json의 keyboards에 더해요.", macos.TextFootnote),
+		p.Label("F19는 이 Mac에서 입력 소스(한/영)를 바꾸는 키예요. 키보드를 직접 잡는 다른 리매핑 앱이 켜져 있으면 적용되지 않아요. 외장 키보드는 설정 파일 config.json의 keyboards에 더해요.", macos.TextFootnote),
 	)...)
 }

@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-// DefaultIgnoredTypes are the pasteboard types that make Maccy skip a copy:
+// DefaultIgnoredTypes are the pasteboard types that the history skips:
 // passwords, transient and generated data, and a few apps that mark their
 // own copies.
 var DefaultIgnoredTypes = []string{

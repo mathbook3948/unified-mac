@@ -1,7 +1,7 @@
 // Package keymap remaps keys per keyboard through hidutil, the remapping
 // built into macOS. A mapping lasts until the keyboard is unplugged or the
-// Mac restarts, so the app applies it again at every launch. Karabiner
-// seizes the keyboards it manages, so it must be off for these to take
+// Mac restarts, so the app applies it again at every launch. A remapping
+// app that seizes the keyboards it manages must be off for these to take
 // effect.
 package keymap
 
@@ -18,7 +18,7 @@ const (
 	usageKeyboard     = 0x6
 )
 
-// Key is a key name, spelled as Karabiner spells key_code.
+// Key is a key name in lower snake_case, such as caps_lock or f19.
 type Key string
 
 var usages = map[Key]uint64{

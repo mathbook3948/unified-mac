@@ -61,7 +61,7 @@ func last(events *[]event) event {
 	return (*events)[len(*events)-1]
 }
 
-func TestKeysActLikeMaccy(t *testing.T) {
+func TestPopupKeys(t *testing.T) {
 	none := macos.Modifiers{}
 	opt := macos.Modifiers{Option: true}
 	cmd := macos.Modifiers{Command: true}

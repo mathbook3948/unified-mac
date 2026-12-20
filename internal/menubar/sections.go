@@ -18,7 +18,7 @@ type Settings struct {
 }
 
 // DefaultSettings hides nothing and hides shown items again after 15
-// seconds, like Thaw.
+// seconds.
 func DefaultSettings() Settings {
 	return Settings{RehideAfter: 15}
 }

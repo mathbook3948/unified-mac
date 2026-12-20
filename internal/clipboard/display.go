@@ -5,7 +5,7 @@ import "strings"
 const displayLimit = 200
 
 // Display returns a title for one row: newlines as ⏎, tabs as ⇥, and spaces
-// at either end as ·, as Maccy shows special symbols, cut to a row's worth.
+// at either end as ·, cut to a row's worth.
 func Display(title string) string {
 	runes := []rune(title)
 	if len(runes) > displayLimit {

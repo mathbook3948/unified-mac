@@ -46,10 +46,9 @@ type Key struct {
 	Modifiers
 }
 
-// HistoryPopup is the clipboard history as Maccy shows it: a search field
-// over a list of rows and a footer of commands, at the mouse, gone when it
-// loses focus. Typing goes to the search field; set the On fields before
-// the first Show.
+// HistoryPopup is the clipboard history popup: a search field over a list of
+// rows and a footer of commands, at the mouse, gone when it loses focus.
+// Typing goes to the search field; set the On fields before the first Show.
 type HistoryPopup struct {
 	OnSearch func(text string)
 	OnKey    func(Key) bool

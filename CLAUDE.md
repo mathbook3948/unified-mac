@@ -1,6 +1,6 @@
 # UnifiedMac
 
-Maccy, Karabiner, AlDente, Amphetamine, Thaw에서 쓰는 기능만 모은 macOS 메뉴바 앱. Go로 만들고, UI와 런루프는 purego로 AppKit을 직접 부른다.
+클립보드 기록, 키 리매핑, 배터리 충전 제한, 잠자기 방지, 메뉴바 아이콘 숨기기를 한데 모은 macOS 메뉴바 앱. Go로 만들고, UI와 런루프는 purego로 AppKit을 직접 부른다.
 
 ## 작업 방식
 
