@@ -6,8 +6,6 @@ import (
 	"strconv"
 	"strings"
 
-	"fyne.io/fyne/v2"
-
 	"github.com/mathbook3948/unified-mac/internal/macos"
 	"github.com/mathbook3948/unified-mac/internal/menubar"
 )
@@ -74,7 +72,7 @@ func (s *pages) appNames(ids []string) []string {
 }
 
 func (s *pages) changeSpacing(offset int) {
-	later(func() {
+	macos.Do(func() {
 		ids, names := s.runningMenuBarApps()
 		info := "메뉴 막대 항목의 간격은 앱이 시작할 때 정해져요. 지금 바꾸려면 메뉴 막대에 항목을 둔 앱"
 		if len(names) > 0 {
@@ -93,7 +91,7 @@ func (s *pages) changeSpacing(offset int) {
 		}
 		if answer == 0 {
 			macos.RelaunchApps(append(ids, controlCenter), []string{controlCenter}, func(r macos.Relaunched) {
-				fyne.Do(func() {
+				macos.Do(func() {
 					s.reportRelaunch(r)
 					s.refresh()
 				})

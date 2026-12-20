@@ -6,8 +6,6 @@ import (
 	"strings"
 	"time"
 
-	"fyne.io/fyne/v2"
-
 	"github.com/mathbook3948/unified-mac/internal/macos"
 	"github.com/mathbook3948/unified-mac/internal/menubar"
 	"github.com/mathbook3948/unified-mac/internal/settingsui"
@@ -93,16 +91,12 @@ func (b *Bar) Panes(w *settingsui.Window) []settingsui.Pane {
 	}
 }
 
-func later(fn func()) {
-	go fyne.Do(fn)
-}
-
 func (s *pages) refresh() {
 	s.bar.settings.Refresh()
 }
 
 func (s *pages) grant() {
-	later(func() {
+	macos.Do(func() {
 		if s.bar.GrantAccess() {
 			s.refresh()
 		}
@@ -111,7 +105,7 @@ func (s *pages) grant() {
 
 func (s *pages) layout(p *macos.Page) macos.View {
 	move := func(id string, to int) {
-		later(func() {
+		macos.Do(func() {
 			s.bar.setSettings(s.bar.sections.Settings().Move(id, sections[to].id))
 			s.refresh()
 		})
@@ -175,7 +169,7 @@ func (s *pages) showing(p *macos.Page) macos.View {
 	return p.VStack(8, append(views,
 		p.Space(12),
 		p.Label("문제 해결", macos.TextHeadline),
-		p.Group(p.Row("메뉴 막대 다시 불러오기", p.Button("새로고침", false, func() { later(s.bar.refreshAgent) }))),
+		p.Group(p.Row("메뉴 막대 다시 불러오기", p.Button("새로고침", false, func() { macos.Do(s.bar.refreshAgent) }))),
 		p.Label("숨긴 항목이 그대로 보이거나 새로 연 앱이 메뉴 막대 항목에 없으면 눌러요. 메뉴 막대가 한 번 깜빡여요. 일반에서 "+macos.ControlPermission+"를 허용해 두면, 숨겼는데도 남아 있는 항목을 찾아 30초에 한 번까지 알아서 해요.", macos.TextFootnote),
 	)...)
 }
@@ -223,7 +217,7 @@ func (s *pages) shortcuts(p *macos.Page) []macos.View {
 	var errs []macos.View
 	for i, sc := range shortcuts() {
 		rows = append(rows, p.Row(sc.title, p.ShortcutRecorder(sc.get(st), "기록하려면 클릭", "키를 누르세요…", func(key string) {
-			later(func() {
+			macos.Do(func() {
 				st := s.bar.sections.Settings()
 				sc.set(&st, key)
 				s.bar.setSettings(st)
