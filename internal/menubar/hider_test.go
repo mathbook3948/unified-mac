@@ -1,6 +1,7 @@
 package menubar
 
 import (
+	"errors"
 	"path/filepath"
 	"reflect"
 	"testing"
@@ -9,11 +10,15 @@ import (
 type memStore struct {
 	data   []byte
 	writes int
+	fail   error
 }
 
 func (s *memStore) Read() ([]byte, error) { return s.data, nil }
 
 func (s *memStore) Write(data []byte) error {
+	if s.fail != nil {
+		return s.fail
+	}
 	s.data = data
 	s.writes++
 	return nil
@@ -96,5 +101,45 @@ func TestJournalUndoesHidingAfterACrash(t *testing.T) {
 	}
 	if len(h.Hidden()) != 0 {
 		t.Errorf("Hidden() = %v after showing all", h.Hidden())
+	}
+}
+
+func TestApplyShowsAnAppThatWasUnlistedForAWhile(t *testing.T) {
+	s := newStore(t)
+	h := NewHider(s, filepath.Join(t.TempDir(), "hidden.json"))
+	if _, err := h.Apply([]string{"com.a"}); err != nil {
+		t.Fatal(err)
+	}
+	listed := s.data
+	s.data = fixture(t, bundle("com.b"), entry("com.b", true))
+	if _, err := h.Apply(nil); err != nil {
+		t.Fatal(err)
+	}
+	s.data = listed
+	if _, err := h.Apply(nil); err != nil {
+		t.Fatal(err)
+	}
+	if !allowed(t, s, "com.a") {
+		t.Error("com.a stayed hidden after MenuBarAgent listed it again")
+	}
+}
+
+func TestApplyKeepsTheJournalWhenShowingFails(t *testing.T) {
+	s := newStore(t)
+	journal := filepath.Join(t.TempDir(), "hidden.json")
+	h := NewHider(s, journal)
+	if _, err := h.Apply([]string{"com.a"}); err != nil {
+		t.Fatal(err)
+	}
+	s.fail = errors.New("write failed")
+	if _, err := h.Apply(nil); err == nil {
+		t.Fatal("Apply(nil) succeeded with a failing store")
+	}
+	s.fail = nil
+	if _, err := NewHider(s, journal).Apply(nil); err != nil {
+		t.Fatal(err)
+	}
+	if !allowed(t, s, "com.a") {
+		t.Error("com.a stayed hidden after a failed write")
 	}
 }

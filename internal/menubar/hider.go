@@ -33,7 +33,9 @@ func NewHider(store Store, journalPath string) *Hider {
 
 // Apply hides exactly the apps in hide and shows every app it hid before
 // that is not in hide. It returns the apps in hide that MenuBarAgent has
-// not listed yet, which it will hide once they are listed.
+// not listed yet, which it will hide once they are listed. An app it hid
+// stays in the journal until the list showing it again is written, and
+// while MenuBarAgent does not list it, so a later Apply can still show it.
 func (h *Hider) Apply(hide []string) (unlisted []string, err error) {
 	if err := h.load(); err != nil {
 		return nil, err
@@ -58,26 +60,37 @@ func (h *Hider) Apply(hide []string) (unlisted []string, err error) {
 			changed = true
 		}
 	}
+	var shown []string
 	for id := range h.off {
 		if slices.Contains(hide, id) {
 			continue
 		}
-		if c, _ := list.SetAllowed(id, true); c {
-			changed = true
+		c, found := list.SetAllowed(id, true)
+		if !found {
+			continue
 		}
-		delete(h.off, id)
+		changed = changed || c
+		shown = append(shown, id)
 	}
 	if err := h.save(); err != nil {
 		return unlisted, err
 	}
-	if !changed {
+	if changed {
+		out, err := list.Encode()
+		if err != nil {
+			return unlisted, err
+		}
+		if err := h.store.Write(out); err != nil {
+			return unlisted, err
+		}
+	}
+	if len(shown) == 0 {
 		return unlisted, nil
 	}
-	out, err := list.Encode()
-	if err != nil {
-		return unlisted, err
+	for _, id := range shown {
+		delete(h.off, id)
 	}
-	return unlisted, h.store.Write(out)
+	return unlisted, h.save()
 }
 
 // Hidden lists the apps this Hider has switched off, sorted.
