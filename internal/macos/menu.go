@@ -1,10 +1,13 @@
 package macos
 
+const controlStateOn = 1
+
 // MenuItem describes one row of a menu. A row without OnClick shows as
-// disabled.
+// disabled. A checked row shows a checkmark.
 type MenuItem struct {
 	Title   string
 	Key     string
+	Checked bool
 	OnClick func()
 }
 
@@ -24,6 +27,9 @@ func newMenu(items []MenuItem) *menu {
 			m.tags = append(m.tags, bindAction(row, it.OnClick))
 		}
 		row.Send(sel("setEnabled:"), it.OnClick != nil)
+		if it.Checked {
+			row.Send(sel("setState:"), controlStateOn)
+		}
 		m.id.Send(sel("addItem:"), row)
 	}
 	return m
