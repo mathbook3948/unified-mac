@@ -1,5 +1,5 @@
-// Package awake keeps the Mac and its display from sleeping while idle,
-// with no time limit.
+// Package awake keeps the Mac and its display from sleeping while idle, with
+// no time limit.
 package awake
 
 import (
