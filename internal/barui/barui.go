@@ -199,7 +199,7 @@ func (b *Bar) scrolled(dy float64) {
 }
 
 func (b *Bar) menuBarClicked() {
-	if !macos.MouseInMenuBar() || macos.MouseOnOwnStatusItem() {
+	if !macos.MouseInMenuBar() {
 		return
 	}
 	before := macos.OtherWindows()
@@ -208,9 +208,11 @@ func (b *Bar) menuBarClicked() {
 	}
 	wasOpen := b.strip.Shown() || b.strip.JustClosed()
 	all := macos.OptionKeyDown()
+	clicked := time.Now()
 	time.AfterFunc(clickSettle, func() {
 		macos.Do(func() {
 			switch {
+			case macos.StatusItemPressedSince(clicked):
 			case wasOpen:
 				b.strip.Close()
 			case !openedAny(before, macos.OtherWindows()):

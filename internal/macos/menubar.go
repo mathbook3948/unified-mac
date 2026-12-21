@@ -2,6 +2,7 @@ package macos
 
 import (
 	"strings"
+	"time"
 
 	"github.com/ebitengine/purego/objc"
 )
@@ -30,12 +31,19 @@ func OptionKeyDown() bool {
 	return down
 }
 
+var statusItemPressedAt time.Time
+
+// StatusItemPressedSince reports whether one of this app's menu bar items
+// was clicked at or after t.
+func StatusItemPressedSince(t time.Time) bool { return !statusItemPressedAt.Before(t) }
+
 // SetAction runs fn when the item is clicked. right is true for a right
 // click or a Control-click. An item with an action shows no menu.
 func (s *StatusItem) SetAction(fn func(right bool)) {
 	withPool(func() {
 		button := s.id.Send(sel("button"))
 		bindAction(button, func() {
+			statusItemPressedAt = time.Now()
 			event := class("NSApplication").Send(sel("sharedApplication")).Send(sel("currentEvent"))
 			right := event != 0 && (objc.Send[uint](event, sel("type")) == eventTypeRightMouseUp ||
 				objc.Send[uint](event, sel("modifierFlags"))&modifierFlagControl != 0)
