@@ -226,5 +226,5 @@ func (s *pages) shortcuts(p *macos.Page) []macos.View {
 	}
 	views := []macos.View{p.Label("단축키", macos.TextHeadline), p.Group(rows...)}
 	views = append(views, errs...)
-	return append(views, p.Label("단축키 칸을 누른 뒤 ⌘, ⌥, ⌃ 중 하나와 함께 키를 눌러요. Delete는 단축키를 지우고 Esc는 취소해요.", macos.TextFootnote))
+	return views
 }
