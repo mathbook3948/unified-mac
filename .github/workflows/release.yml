@@ -30,12 +30,16 @@ jobs:
           plutil -replace CFBundleShortVersionString -string "${TAG#v}" cmd/unifiedmac/Info.plist
           plutil -replace CFBundleVersion -string "$BUILD" cmd/unifiedmac/Info.plist
       - run: mise run app
-      - name: Zip the app
+      - name: Pack the app into a disk image
         env:
           TAG: ${{ github.ref_name }}
-        run: ditto -c -k --keepParent build/UnifiedMac.app "build/UnifiedMac-$TAG.zip"
+        run: |
+          mkdir -p build/dmg
+          ditto build/UnifiedMac.app build/dmg/UnifiedMac.app
+          ln -s /Applications build/dmg/Applications
+          hdiutil create -volname UnifiedMac -srcfolder build/dmg -fs HFS+ -format UDZO -ov "build/UnifiedMac-$TAG.dmg"
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
-        run: gh release create "$TAG" "build/UnifiedMac-$TAG.zip" --repo "$GITHUB_REPOSITORY" --title "$TAG" --generate-notes --verify-tag
+        run: gh release create "$TAG" "build/UnifiedMac-$TAG.dmg" --repo "$GITHUB_REPOSITORY" --title "$TAG" --generate-notes --verify-tag
