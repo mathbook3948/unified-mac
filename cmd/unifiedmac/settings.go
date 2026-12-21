@@ -47,7 +47,6 @@ func (m *menuBar) general(p *macos.Page) macos.View {
 	return p.VStack(8,
 		p.Label("잠자기 방지", macos.TextHeadline),
 		p.Group(p.Row("잠자기 방지", p.Switch(m.awake != nil, func(bool) { macos.Do(m.toggleAwake) }))),
-		p.Label("켜 두면 끌 때까지 시간 제한 없이 Mac과 디스플레이가 잠들지 않아요. 메뉴 막대 아이콘에서도 켜고 끌 수 있어요.", macos.TextFootnote),
 		p.Space(12),
 		p.Label("권한", macos.TextHeadline),
 		p.Group(
@@ -55,7 +54,6 @@ func (m *menuBar) general(p *macos.Page) macos.View {
 			p.Row("화면 기록", screen),
 			p.Row("Control Center 설정 파일", controlCenter),
 		),
-		p.Label(macos.ControlPermission+"(예전 이름 손쉬운 사용)는 클립보드 기록에서 바로 붙여넣기, 숨긴 메뉴 막대 항목을 숨긴 채로 열기, 숨기기가 안 먹힐 때 알아서 고치기에 써요. 허용… 을 누르면 열리는 시스템 설정 목록에서 + 를 누르고 최근 요청의 UnifiedMac을 골라요. 화면 기록은 이 권한과 함께 메뉴 막대 항목을 실제 모양 그대로 보여 주는 데만 써요. 메뉴 막대만 찍고, 잘라 낸 항목 모양만 저장해요. 허용한 뒤 이 창을 다시 열면 반영돼요. Control Center 설정 파일은 앱의 메뉴 막대 항목을 숨기는 데 써요.", macos.TextFootnote),
 	)
 }
 
@@ -121,7 +119,6 @@ func (m *menuBar) battery(p *macos.Page) macos.View {
 				m.settings.Refresh()
 			})
 		}))),
-		p.Label("정한 값에 닿으면 전원이 연결돼 있어도 충전을 멈춰요. macOS가 기억해서 UnifiedMac을 꺼도 유지돼요.", macos.TextFootnote),
 	)
 	return p.VStack(8, views...)
 }
@@ -171,7 +168,5 @@ func (m *menuBar) keyboard(p *macos.Page) macos.View {
 	if len(views) == 0 {
 		views = append(views, p.Label("바꾸는 키가 없어요.", macos.TextSecondary))
 	}
-	return p.VStack(8, append(views,
-		p.Label("F19는 이 Mac에서 입력 소스(한/영)를 바꾸는 키예요. 키보드를 직접 잡는 다른 리매핑 앱이 켜져 있으면 적용되지 않아요. 외장 키보드는 설정 파일 config.json의 keyboards에 더해요.", macos.TextFootnote),
-	)...)
+	return p.VStack(8, views...)
 }

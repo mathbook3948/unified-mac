@@ -97,7 +97,6 @@ func (s *pages) lookGroup(p *macos.Page) []macos.View {
 	return []macos.View{
 		p.Label("메뉴 막대 색", macos.TextHeadline),
 		p.Group(rows...),
-		p.Label("메뉴 막대 뒤에 색을 깔아요. 항목은 그 위에 그대로 보여요. 둥근 모양은 막대 안쪽에 알약 모양으로 그려요.", macos.TextFootnote),
 		p.Space(12),
 	}
 }

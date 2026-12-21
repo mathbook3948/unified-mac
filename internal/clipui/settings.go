@@ -6,7 +6,6 @@ import (
 	"strconv"
 
 	"github.com/mathbook3948/unified-mac/internal/clipboard"
-	"github.com/mathbook3948/unified-mac/internal/config"
 	"github.com/mathbook3948/unified-mac/internal/macos"
 	"github.com/mathbook3948/unified-mac/internal/settingsui"
 )
@@ -98,10 +97,6 @@ func (p *pane) clear() {
 
 func (p *pane) build(pg *macos.Page) macos.View {
 	s := p.clip.settings
-	path, err := config.Path()
-	if err != nil {
-		path = "config.json"
-	}
 	labels := make([]string, len(sizes))
 	for i, n := range sizes {
 		labels[i] = sizeLabel(n)
@@ -132,7 +127,6 @@ func (p *pane) build(pg *macos.Page) macos.View {
 		views = append(views, pg.Label(p.err.Error()+" — 다른 앱이 이미 쓰는 단축키일 수 있어요.", macos.TextFootnote))
 	}
 	views = append(views,
-		pg.Label("고정한 항목은 개수에 들지 않고, 기록 지우기에도 남아요.", macos.TextFootnote),
 		pg.Space(12),
 		pg.Label("고를 때", macos.TextHeadline),
 		pg.Group(
@@ -143,7 +137,6 @@ func (p *pane) build(pg *macos.Page) macos.View {
 				p.change(func(s *clipboard.Settings) { s.RemoveFormattingByDefault = on })
 			})),
 		),
-		pg.Label("⌥를 누른 채 고르면 붙여넣기를, ⇧를 누른 채 고르면 서식 없애기를 반대로 해요. 붙여넣으려면 일반에서 "+macos.ControlPermission+"를 허용해야 해요.", macos.TextFootnote),
 		pg.Space(12),
 		pg.Label("개인 정보", macos.TextHeadline),
 		pg.Group(
@@ -152,7 +145,6 @@ func (p *pane) build(pg *macos.Page) macos.View {
 			})),
 			pg.Row("기록하지 않는 앱", pg.Label(sizeLabel(len(s.IgnoredApps)), macos.TextSecondary)),
 		),
-		pg.Label("기록하지 않을 앱, 형식, 정규식은 "+path+"에서 바꿔요. 기본으로 비밀번호 관리자가 숨김 표시한 항목은 기록하지 않아요.", macos.TextFootnote),
 	)
 	return pg.VStack(8, views...)
 }

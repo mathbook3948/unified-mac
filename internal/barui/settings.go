@@ -120,14 +120,12 @@ func (s *pages) layout(p *macos.Page) macos.View {
 	if !s.bar.HasAccess() {
 		views = append(views, p.Group(p.Inset(p.VStack(10,
 			p.HStack(6, p.Symbol("exclamationmark.triangle.fill", 14, "systemOrangeColor"), p.Label("앱 항목을 숨기려면 허용이 필요해요", macos.TextHeadline)),
-			p.Label("macOS 항목은 지금도 옮길 수 있어요. 앱 항목은 macOS 27이 앱 단위로 숨겨서, 시스템 설정 › 메뉴 막대의 “메뉴 막대에 허용” 스위치가 저장된 파일 하나에 접근해야 해요. 파일 선택을 누르고 group.com.apple.controlcenter.plist를 고른 뒤 허용을 눌러요.", macos.TextFootnote),
+			p.Label("group.com.apple.controlcenter.plist를 골라 허용해요.", macos.TextFootnote),
 			p.Button("파일 선택…", true, s.grant),
 		), 14, 14, 14, 14).Fill()))
 	}
 	return p.VStack(12, append(views,
 		p.LayoutBars(layoutBars(s.rows()), s.backdrop, move),
-		p.Label(itemsNote(), macos.TextFootnote),
-		p.Label("아이콘을 끌어서 다른 구역으로 옮기거나, 아이콘을 클릭해서 옮길 구역을 골라요. 지금 실행 중이고 메뉴 막대에 항목을 둔 앱과, 시스템 설정 › 메뉴 막대에서 켜 둔 macOS 항목이 보여요. 시계와 제어 센터는 숨길 수 없어요.", macos.TextFootnote),
 	)...)
 }
 
@@ -162,7 +160,6 @@ func (s *pages) showing(p *macos.Page) macos.View {
 				change(func(st *menubar.Settings) { st.ShowOnScroll = on })
 			})),
 		),
-		p.Label("메뉴 막대 빈 곳을 클릭하면 메뉴 막대 아래에 숨긴 항목 막대가 열려요. 숨긴 항목이 메뉴 막대 모양 그대로 나오고, 하나를 누르면 그 항목이 열려요. ⌥를 누른 채 클릭하면 항상 숨긴 항목도 나와요. 마우스와 스크롤로 보이면 정한 시간이 지난 뒤 다시 숨겨요.", macos.TextFootnote),
 		p.Space(12),
 	}
 	views = append(views, s.shortcuts(p)...)
@@ -170,7 +167,6 @@ func (s *pages) showing(p *macos.Page) macos.View {
 		p.Space(12),
 		p.Label("문제 해결", macos.TextHeadline),
 		p.Group(p.Row("메뉴 막대 다시 불러오기", p.Button("새로고침", false, func() { macos.Do(s.bar.refreshAgent) }))),
-		p.Label("숨긴 항목이 그대로 보이거나 새로 연 앱이 메뉴 막대 항목에 없으면 눌러요. 메뉴 막대가 한 번 깜빡여요. 일반에서 "+macos.ControlPermission+"를 허용해 두면, 숨겼는데도 남아 있는 항목을 찾아 30초에 한 번까지 알아서 해요.", macos.TextFootnote),
 	)...)
 }
 
@@ -231,11 +227,4 @@ func (s *pages) shortcuts(p *macos.Page) []macos.View {
 	views := []macos.View{p.Label("단축키", macos.TextHeadline), p.Group(rows...)}
 	views = append(views, errs...)
 	return append(views, p.Label("단축키 칸을 누른 뒤 ⌘, ⌥, ⌃ 중 하나와 함께 키를 눌러요. Delete는 단축키를 지우고 Esc는 취소해요.", macos.TextFootnote))
-}
-
-func itemsNote() string {
-	if canCapture() {
-		return "숨긴 항목은 마지막으로 보였을 때 모양으로 그려요. 한 번도 보이지 않은 앱은 앱 아이콘으로 그려요."
-	}
-	return "일반에서 " + macos.ControlPermission + "와 화면 기록을 허용하면 앱 아이콘 대신 메뉴 막대에 보이는 모양 그대로 그려요."
 }
