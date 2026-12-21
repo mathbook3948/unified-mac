@@ -55,10 +55,10 @@ func (b *Bar) hiddenEntries(canPress bool) []listEntry {
 		if menubar.IsSystem(id) {
 			continue
 		}
-		info := b.info(id)
-		if !info.Running {
+		if !macos.AppRunning(id) {
 			continue
 		}
+		info := b.info(id)
 		e := listEntry{id: id, name: info.Name, icon: info.Icon, section: section}
 		if !canPress {
 			entries = append(entries, e)
@@ -97,12 +97,15 @@ func (b *Bar) toggleStrip(all bool) {
 }
 
 func (b *Bar) showStrip(all bool) {
-	var entries []listEntry
-	for _, e := range b.hiddenEntries(macos.AccessibilityAllowed(false)) {
-		if e.section == menubar.ShowingHidden || all {
-			entries = append(entries, e)
+	canPress := macos.AccessibilityAllowed(false)
+	var drawn map[string][]macos.Frame
+	if canPress {
+		var err error
+		if drawn, err = macos.DrawnMenuBarItems(); err != nil {
+			log.Printf("menu bar: item frames: %v", err)
 		}
 	}
+	entries := stripEntries(b.hiddenEntries(canPress), all, drawn)
 	if len(entries) == 0 {
 		return
 	}
@@ -111,6 +114,20 @@ func (b *Bar) showStrip(all bool) {
 		items[i] = macos.BarItem{ID: e.id, Symbol: e.symbol, Snapshot: b.snaps.get(e.id), Icon: e.icon}
 	}
 	b.strip.ShowAtMouse(items, func(i int) { b.open(entries[i]) })
+}
+
+func stripEntries(entries []listEntry, all bool, drawn map[string][]macos.Frame) []listEntry {
+	var kept []listEntry
+	for _, e := range entries {
+		if e.section != menubar.ShowingHidden && !all {
+			continue
+		}
+		if len(drawn[e.id]) > 0 {
+			continue
+		}
+		kept = append(kept, e)
+	}
+	return kept
 }
 
 func (b *Bar) open(e listEntry) {

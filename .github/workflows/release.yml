@@ -1,0 +1,41 @@
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+
+jobs:
+  release:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Require the tag to be on main
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+      - uses: jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78
+      - run: mise run quick
+      - name: Stamp the version from the tag
+        env:
+          TAG: ${{ github.ref_name }}
+          BUILD: ${{ github.run_number }}
+        run: |
+          plutil -replace CFBundleShortVersionString -string "${TAG#v}" cmd/unifiedmac/Info.plist
+          plutil -replace CFBundleVersion -string "$BUILD" cmd/unifiedmac/Info.plist
+      - run: mise run app
+      - name: Zip the app
+        env:
+          TAG: ${{ github.ref_name }}
+        run: ditto -c -k --keepParent build/UnifiedMac.app "build/UnifiedMac-$TAG.zip"
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" "build/UnifiedMac-$TAG.zip" --repo "$GITHUB_REPOSITORY" --title "$TAG" --generate-notes --verify-tag
