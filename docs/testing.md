@@ -22,7 +22,7 @@ go test ./internal/menubar/
 
 ## 무엇을 테스트하나
 
-테스트는 `awake`를 빼면 macOS 상태를 건드리지 않는 단위 테스트예요.
+`awake`와 `macos` 테스트는 실제 macOS를 건드려요. 충전 제한을 바꿨다가 되돌리고, 설정 값을 쓰고, 메뉴 막대에 색을 칠해 봐요. 해당 기능이 없는 Mac에서는 건너뛰어요. 나머지 패키지는 macOS 상태를 건드리지 않는 단위 테스트예요.
 
 | 패키지 | 다루는 것 |
 |---|---|
@@ -34,7 +34,7 @@ go test ./internal/menubar/
 | `config` | 기본값 위 덮어쓰기와 저장 |
 | `settingsui` | ID로 화면 찾기 |
 | `awake` | assertion이 `Stop` 전까지 `pmset`에 보이는지(실제 macOS에서 실행) |
-| `macos` | Objective-C 값 변환, 단축키 해석, 배터리·충전·pasteboard 래퍼 등 |
+| `macos` | Objective-C 값 변환, 단축키 해석, 배터리·충전 제한·pasteboard·설정 값·메뉴 막대 색칠 래퍼(실제 macOS에서 실행) |
 
 `menubar`는 `Store`, `HostPrefs`, `Applier` 인터페이스에 가짜를 넣어, 실제 Control Center 설정을 바꾸지 않고 숨기기와 복구를 확인해요.
 
