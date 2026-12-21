@@ -75,7 +75,7 @@ Control Center 설정 파일은 **파일 선택…**을 누르고 `group.com.app
 | `~/Library/Application Support/UnifiedMac/clipboard/` | 클립보드 기록(`index.json`, `items/`) |
 | `~/Library/Application Support/UnifiedMac/menubar-hidden.json` | 메뉴 막대에서 숨긴 앱과 시스템 항목 기록 |
 
-예전 버전은 시스템 항목을 `menubar-hidden-system.json`에 따로 적었어요. 지금 버전은 시작할 때 이 파일을 `menubar-hidden.json`에 합치고 지워요.
+예전 버전은 시스템 항목을 `menubar-hidden-system.json`에 따로 적었어요. 지금 버전은 이 파일도 읽고, 다음에 기록을 쓸 때 `menubar-hidden.json` 하나로 합친 뒤 지워요.
 
 ## 릴리스하기
 
