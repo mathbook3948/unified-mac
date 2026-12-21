@@ -18,7 +18,7 @@ func allowed(p *macos.Page) macos.View {
 func (m *menuBar) generalPane() settingsui.Pane {
 	return settingsui.Pane{
 		ID:          "general",
-		SidebarPane: macos.SidebarPane{Title: "일반", Subtitle: "잠자기 방지와 권한", Symbol: "gearshape"},
+		SidebarPane: macos.SidebarPane{Title: "일반", Subtitle: "자동 실행, 잠자기 방지, 권한", Symbol: "gearshape"},
 		Build:       m.general,
 	}
 }
@@ -44,7 +44,22 @@ func (m *menuBar) general(p *macos.Page) macos.View {
 			})
 		})
 	}
+	login := macos.LoginItemStatus()
+	openAtLogin := p.Switch(login != macos.LoginItemOff, func(on bool) {
+		macos.Do(func() {
+			if err := macos.SetOpensAtLogin(on); err != nil {
+				log.Print(err)
+			}
+			m.settings.Refresh()
+		})
+	})
+	if login == macos.LoginItemNeedsApproval {
+		openAtLogin = p.HStack(8, p.Button("승인…", false, macos.OpenLoginItemsSettings), openAtLogin)
+	}
 	return p.VStack(8,
+		p.Label("자동 실행", macos.TextHeadline),
+		p.Group(p.Row("로그인할 때 열기", openAtLogin)),
+		p.Space(12),
 		p.Label("잠자기 방지", macos.TextHeadline),
 		p.Group(p.Row("잠자기 방지", p.Switch(m.awake != nil, func(bool) { macos.Do(m.toggleAwake) }))),
 		p.Space(12),
