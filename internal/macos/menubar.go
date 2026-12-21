@@ -142,6 +142,16 @@ func (m *Monitor) Stop() {
 	m.monitors, m.blocks = nil, nil
 }
 
+// AppRunning reports whether an app with bundleID is running now.
+func AppRunning(bundleID string) bool {
+	var running bool
+	withPool(func() {
+		apps := class("NSRunningApplication").Send(sel("runningApplicationsWithBundleIdentifier:"), nsString(bundleID))
+		running = objc.Send[uint](apps, sel("count")) > 0
+	})
+	return running
+}
+
 // AppInfo is how an app shows in Finder or, for a helper that is not in a
 // folder macOS indexes, how it shows while running.
 type AppInfo struct {
