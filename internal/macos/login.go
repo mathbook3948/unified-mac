@@ -8,10 +8,14 @@ import (
 	"github.com/ebitengine/purego/objc"
 )
 
+// LoginItem is the state of this app's login item, as SMAppServiceStatus
+// reports it.
+type LoginItem int
+
 const (
-	loginNotRegistered = iota
-	loginEnabled
-	loginRequiresApproval
+	LoginItemOff LoginItem = iota
+	LoginItemOn
+	LoginItemNeedsApproval
 )
 
 var loadServiceManagement = sync.OnceValue(func() error {
@@ -22,22 +26,27 @@ var loadServiceManagement = sync.OnceValue(func() error {
 	return nil
 })
 
-func loginStatus() (int, error) {
-	if err := loadServiceManagement(); err != nil {
-		return 0, err
+// LoginItemStatus reports whether macOS opens this app when the user logs
+// in. An app run outside its bundle reports LoginItemOff.
+func LoginItemStatus() LoginItem {
+	if loadServiceManagement() != nil {
+		return LoginItemOff
 	}
-	var status int
+	var status LoginItem
 	withPool(func() {
-		status = objc.Send[int](class("SMAppService").Send(sel("mainAppService")), sel("status"))
+		status = objc.Send[LoginItem](class("SMAppService").Send(sel("mainAppService")), sel("status"))
 	})
-	return status, nil
+	if status > LoginItemNeedsApproval {
+		return LoginItemOff
+	}
+	return status
 }
 
-// OpensAtLogin reports whether macOS opens this app when the user logs
-// in, counting an app the user has yet to approve in System Settings.
-func OpensAtLogin() bool {
-	status, err := loginStatus()
-	return err == nil && (status == loginEnabled || status == loginRequiresApproval)
+// OpenLoginItemsSettings opens the Login Items page of System Settings.
+func OpenLoginItemsSettings() {
+	withPool(func() {
+		class("SMAppService").Send(sel("openSystemSettingsLoginItems"))
+	})
 }
 
 // SetOpensAtLogin adds this app to the user's login items, or takes it
@@ -59,7 +68,7 @@ func SetOpensAtLogin(on bool) error {
 			err = nsError(nsErr)
 			return
 		}
-		if objc.Send[int](service, sel("status")) == loginRequiresApproval {
+		if objc.Send[LoginItem](service, sel("status")) == LoginItemNeedsApproval {
 			class("SMAppService").Send(sel("openSystemSettingsLoginItems"))
 		}
 	})
