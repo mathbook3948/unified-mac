@@ -24,9 +24,6 @@ type listEntry struct {
 	item    *macos.MenuBarItem
 }
 
-// info finds an app's name and icon. A helper app that macOS does not
-// index has them only while it runs, so an app first looked up while it
-// was not running is looked up again once it is.
 func (b *Bar) info(id string) macos.AppInfo {
 	if b.appInfo == nil {
 		b.appInfo = map[string]macos.AppInfo{}
@@ -119,10 +116,6 @@ func (b *Bar) showStrip(all bool) {
 	b.strip.ShowAtMouse(items, func(i int) { b.open(entries[i]) })
 }
 
-// stripEntries keeps the entries the strip shows: the hidden section, and
-// with all the always-hidden one too. An app whose items the menu bar
-// draws now is not hidden, whatever its section says, so it is left out
-// rather than shown twice.
 func stripEntries(entries []listEntry, all bool, drawn map[string][]macos.Frame) []listEntry {
 	var kept []listEntry
 	for _, e := range entries {
