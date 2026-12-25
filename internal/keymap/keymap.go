@@ -13,9 +13,11 @@ import (
 )
 
 const (
-	usagePageKeyboard = 0x7
-	usagePageDesktop  = 0x1
-	usageKeyboard     = 0x6
+	usagePageKeyboard      = 0x7
+	usagePageDesktop       = 0x1
+	usageKeyboard          = 0x6
+	legacyBuiltInVendorID  = 0x5ac
+	legacyBuiltInProductID = 0x281
 )
 
 // Key is a key name in lower snake_case, such as caps_lock or f19.
@@ -67,23 +69,41 @@ type Remap struct {
 	To   Key `json:"to"`
 }
 
-// Keyboard is one keyboard, found by its USB vendor and product IDs, and
-// the keys it remaps. An Off keyboard remaps nothing.
+// Keyboard is one keyboard, matched either as the Mac's built-in keyboard
+// or by its USB vendor and product IDs, and the keys it remaps. An Off
+// keyboard remaps nothing.
 type Keyboard struct {
 	Name      string  `json:"name"`
-	VendorID  int     `json:"vendor_id"`
-	ProductID int     `json:"product_id"`
+	BuiltIn   bool    `json:"built_in,omitempty"`
+	VendorID  int     `json:"vendor_id,omitempty"`
+	ProductID int     `json:"product_id,omitempty"`
 	Remaps    []Remap `json:"remaps"`
 	Off       bool    `json:"off,omitempty"`
+}
+
+// UnmarshalJSON decodes a keyboard and upgrades legacy Apple M1 internal
+// keyboard IDs (0x5ac and 0x281) to BuiltIn.
+func (k *Keyboard) UnmarshalJSON(data []byte) error {
+	type rawKeyboard Keyboard
+	var raw rawKeyboard
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if raw.VendorID == legacyBuiltInVendorID && raw.ProductID == legacyBuiltInProductID {
+		raw.BuiltIn = true
+		raw.VendorID = 0
+		raw.ProductID = 0
+	}
+	*k = Keyboard(raw)
+	return nil
 }
 
 // BuiltIn is the MacBook's own keyboard with right Command as F19, the key
 // macOS switches input sources with on this Mac.
 var BuiltIn = Keyboard{
-	Name:      "Apple Internal Keyboard",
-	VendorID:  0x5ac,
-	ProductID: 0x281,
-	Remaps:    []Remap{{From: "right_command", To: "f19"}},
+	Name:    "Apple Internal Keyboard",
+	BuiltIn: true,
+	Remaps:  []Remap{{From: "right_command", To: "f19"}},
 }
 
 type hidMapping struct {
@@ -144,12 +164,23 @@ func usage(k Key) (uint64, error) {
 }
 
 func hidutilArgs(kb Keyboard, mappings []hidMapping) ([]string, error) {
-	matching, err := json.Marshal(map[string]int{
-		"VendorID":         kb.VendorID,
-		"ProductID":        kb.ProductID,
+	match := map[string]int{
 		"PrimaryUsagePage": usagePageDesktop,
 		"PrimaryUsage":     usageKeyboard,
-	})
+	}
+	if kb.BuiltIn {
+		if kb.VendorID != 0 || kb.ProductID != 0 {
+			return nil, fmt.Errorf("%s: built_in keyboard must not set vendor_id or product_id", kb.Name)
+		}
+		match["Built-In"] = 1
+	} else {
+		if kb.VendorID <= 0 || kb.ProductID <= 0 {
+			return nil, fmt.Errorf("%s: external keyboard requires positive vendor_id and product_id", kb.Name)
+		}
+		match["VendorID"] = kb.VendorID
+		match["ProductID"] = kb.ProductID
+	}
+	matching, err := json.Marshal(match)
 	if err != nil {
 		return nil, err
 	}

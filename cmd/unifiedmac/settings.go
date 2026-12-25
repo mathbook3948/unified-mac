@@ -147,7 +147,7 @@ func (m *menuBar) keyboardPane() settingsui.Pane {
 }
 
 func keyboardName(kb keymap.Keyboard) string {
-	if kb.VendorID == keymap.BuiltIn.VendorID && kb.ProductID == keymap.BuiltIn.ProductID {
+	if kb.BuiltIn {
 		return "내장 키보드"
 	}
 	return kb.Name
