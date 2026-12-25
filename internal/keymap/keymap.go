@@ -13,9 +13,11 @@ import (
 )
 
 const (
-	usagePageKeyboard = 0x7
-	usagePageDesktop  = 0x1
-	usageKeyboard     = 0x6
+	usagePageKeyboard      = 0x7
+	usagePageDesktop       = 0x1
+	usageKeyboard          = 0x6
+	legacyBuiltInVendorID  = 0x5ac
+	legacyBuiltInProductID = 0x281
 )
 
 // Key is a key name in lower snake_case, such as caps_lock or f19.
@@ -77,6 +79,23 @@ type Keyboard struct {
 	ProductID int     `json:"product_id,omitempty"`
 	Remaps    []Remap `json:"remaps"`
 	Off       bool    `json:"off,omitempty"`
+}
+
+// UnmarshalJSON decodes a keyboard and upgrades legacy Apple M1 internal
+// keyboard IDs (0x5ac and 0x281) to BuiltIn.
+func (k *Keyboard) UnmarshalJSON(data []byte) error {
+	type rawKeyboard Keyboard
+	var raw rawKeyboard
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if raw.VendorID == legacyBuiltInVendorID && raw.ProductID == legacyBuiltInProductID {
+		raw.BuiltIn = true
+		raw.VendorID = 0
+		raw.ProductID = 0
+	}
+	*k = Keyboard(raw)
+	return nil
 }
 
 // BuiltIn is the MacBook's own keyboard with right Command as F19, the key
@@ -150,8 +169,14 @@ func hidutilArgs(kb Keyboard, mappings []hidMapping) ([]string, error) {
 		"PrimaryUsage":     usageKeyboard,
 	}
 	if kb.BuiltIn {
+		if kb.VendorID != 0 || kb.ProductID != 0 {
+			return nil, fmt.Errorf("%s: built_in keyboard must not set vendor_id or product_id", kb.Name)
+		}
 		match["Built-In"] = 1
 	} else {
+		if kb.VendorID <= 0 || kb.ProductID <= 0 {
+			return nil, fmt.Errorf("%s: external keyboard requires positive vendor_id and product_id", kb.Name)
+		}
 		match["VendorID"] = kb.VendorID
 		match["ProductID"] = kb.ProductID
 	}

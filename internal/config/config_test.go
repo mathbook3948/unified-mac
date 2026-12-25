@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/mathbook3948/unified-mac/internal/clipboard"
@@ -115,7 +116,11 @@ func TestLoadKeepsMenuBarDefaultsForMissingSettings(t *testing.T) {
 
 func TestLoadMigratesLegacyBuiltInKeyboard(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.json")
-	raw := `{"keyboards": [{"name": "Apple Internal Keyboard", "vendor_id": 1452, "product_id": 641, "remaps": [{"from": "right_command", "to": "f19"}], "off": true}]}`
+	raw := `{"keyboards": [
+		{"name": "Apple Internal Keyboard", "vendor_id": 1452, "product_id": 641, "remaps": [{"from": "right_command", "to": "f19"}], "off": true},
+		{"name": "Magic Keyboard", "vendor_id": 1452, "product_id": 615, "remaps": [{"from": "right_option", "to": "f19"}]},
+		{"name": "External", "vendor_id": 44580, "product_id": 35096, "remaps": [{"from": "left_control", "to": "left_command"}]}
+	]}`
 	if err := os.WriteFile(path, []byte(raw), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -123,13 +128,41 @@ func TestLoadMigratesLegacyBuiltInKeyboard(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []keymap.Keyboard{{
-		Name:    "Apple Internal Keyboard",
-		BuiltIn: true,
-		Remaps:  []keymap.Remap{{From: "right_command", To: "f19"}},
-		Off:     true,
-	}}
+	want := []keymap.Keyboard{
+		{
+			Name:    "Apple Internal Keyboard",
+			BuiltIn: true,
+			Remaps:  []keymap.Remap{{From: "right_command", To: "f19"}},
+			Off:     true,
+		},
+		{
+			Name:      "Magic Keyboard",
+			VendorID:  0x5ac,
+			ProductID: 0x267,
+			Remaps:    []keymap.Remap{{From: "right_option", To: "f19"}},
+		},
+		{
+			Name:      "External",
+			VendorID:  0xae24,
+			ProductID: 0x8918,
+			Remaps:    []keymap.Remap{{From: "left_control", To: "left_command"}},
+		},
+	}
 	if !reflect.DeepEqual(c.Keyboards, want) {
 		t.Errorf("keyboards = %+v, want %+v", c.Keyboards, want)
+	}
+	if err := Save(path, c); err != nil {
+		t.Fatal(err)
+	}
+	saved, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(saved)
+	if !strings.Contains(text, `"built_in": true`) || strings.Contains(text, `"product_id": 641`) {
+		t.Errorf("saved JSON did not replace legacy built-in IDs:\n%s", text)
+	}
+	if strings.Contains(text, `"built_in": false`) {
+		t.Errorf("saved JSON included built_in for external keyboards:\n%s", text)
 	}
 }
