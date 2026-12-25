@@ -14,6 +14,11 @@ import (
 	"github.com/mathbook3948/unified-mac/internal/menubar"
 )
 
+const (
+	legacyBuiltInVendorID  = 0x5ac
+	legacyBuiltInProductID = 0x281
+)
+
 // Config is everything the app keeps between launches.
 type Config struct {
 	Keyboards       []keymap.Keyboard  `json:"keyboards"`
@@ -62,7 +67,19 @@ func Load(path string) (Config, error) {
 	if err := json.Unmarshal(overlayJSON(defaults, data), &c); err != nil {
 		return Config{}, err
 	}
+	migrateLegacyBuiltIn(c.Keyboards)
 	return c, nil
+}
+
+func migrateLegacyBuiltIn(keyboards []keymap.Keyboard) {
+	for i := range keyboards {
+		kb := &keyboards[i]
+		if !kb.BuiltIn && kb.VendorID == legacyBuiltInVendorID && kb.ProductID == legacyBuiltInProductID {
+			kb.BuiltIn = true
+			kb.VendorID = 0
+			kb.ProductID = 0
+		}
+	}
 }
 
 func overlayJSON(base, over []byte) []byte {

@@ -112,3 +112,24 @@ func TestLoadKeepsMenuBarDefaultsForMissingSettings(t *testing.T) {
 		t.Errorf("keyboards = %v, want the built-in default", c.Keyboards)
 	}
 }
+
+func TestLoadMigratesLegacyBuiltInKeyboard(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.json")
+	raw := `{"keyboards": [{"name": "Apple Internal Keyboard", "vendor_id": 1452, "product_id": 641, "remaps": [{"from": "right_command", "to": "f19"}], "off": true}]}`
+	if err := os.WriteFile(path, []byte(raw), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	c, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []keymap.Keyboard{{
+		Name:    "Apple Internal Keyboard",
+		BuiltIn: true,
+		Remaps:  []keymap.Remap{{From: "right_command", To: "f19"}},
+		Off:     true,
+	}}
+	if !reflect.DeepEqual(c.Keyboards, want) {
+		t.Errorf("keyboards = %+v, want %+v", c.Keyboards, want)
+	}
+}

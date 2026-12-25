@@ -19,14 +19,30 @@ func TestBuiltInMapsRightCommandToF19(t *testing.T) {
 	}
 }
 
-func TestHidutilArgsMatchOnlyTheKeyboard(t *testing.T) {
+func TestHidutilArgsMatchBuiltInKeyboard(t *testing.T) {
 	args, err := hidutilArgs(BuiltIn, []hidMapping{{Src: 0x7000000e7, Dst: 0x70000006e}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := []string{
 		"property",
-		"--matching", `{"PrimaryUsage":6,"PrimaryUsagePage":1,"ProductID":641,"VendorID":1452}`,
+		"--matching", `{"Built-In":1,"PrimaryUsage":6,"PrimaryUsagePage":1}`,
+		"--set", `{"UserKeyMapping":[{"HIDKeyboardModifierMappingSrc":30064771303,"HIDKeyboardModifierMappingDst":30064771182}]}`,
+	}
+	if strings.Join(args, " ") != strings.Join(want, " ") {
+		t.Errorf("hidutilArgs =\n%q\nwant\n%q", args, want)
+	}
+}
+
+func TestHidutilArgsMatchExternalKeyboardByUSBIDs(t *testing.T) {
+	ext := Keyboard{Name: "External", VendorID: 0xae24, ProductID: 0x8918}
+	args, err := hidutilArgs(ext, []hidMapping{{Src: 0x7000000e7, Dst: 0x70000006e}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		"property",
+		"--matching", `{"PrimaryUsage":6,"PrimaryUsagePage":1,"ProductID":35096,"VendorID":44580}`,
 		"--set", `{"UserKeyMapping":[{"HIDKeyboardModifierMappingSrc":30064771303,"HIDKeyboardModifierMappingDst":30064771182}]}`,
 	}
 	if strings.Join(args, " ") != strings.Join(want, " ") {

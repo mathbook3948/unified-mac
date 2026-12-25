@@ -67,12 +67,14 @@ type Remap struct {
 	To   Key `json:"to"`
 }
 
-// Keyboard is one keyboard, found by its USB vendor and product IDs, and
-// the keys it remaps. An Off keyboard remaps nothing.
+// Keyboard is one keyboard, matched either as the Mac's built-in keyboard
+// or by its USB vendor and product IDs, and the keys it remaps. An Off
+// keyboard remaps nothing.
 type Keyboard struct {
 	Name      string  `json:"name"`
-	VendorID  int     `json:"vendor_id"`
-	ProductID int     `json:"product_id"`
+	BuiltIn   bool    `json:"built_in,omitempty"`
+	VendorID  int     `json:"vendor_id,omitempty"`
+	ProductID int     `json:"product_id,omitempty"`
 	Remaps    []Remap `json:"remaps"`
 	Off       bool    `json:"off,omitempty"`
 }
@@ -80,10 +82,9 @@ type Keyboard struct {
 // BuiltIn is the MacBook's own keyboard with right Command as F19, the key
 // macOS switches input sources with on this Mac.
 var BuiltIn = Keyboard{
-	Name:      "Apple Internal Keyboard",
-	VendorID:  0x5ac,
-	ProductID: 0x281,
-	Remaps:    []Remap{{From: "right_command", To: "f19"}},
+	Name:    "Apple Internal Keyboard",
+	BuiltIn: true,
+	Remaps:  []Remap{{From: "right_command", To: "f19"}},
 }
 
 type hidMapping struct {
@@ -144,12 +145,17 @@ func usage(k Key) (uint64, error) {
 }
 
 func hidutilArgs(kb Keyboard, mappings []hidMapping) ([]string, error) {
-	matching, err := json.Marshal(map[string]int{
-		"VendorID":         kb.VendorID,
-		"ProductID":        kb.ProductID,
+	match := map[string]int{
 		"PrimaryUsagePage": usagePageDesktop,
 		"PrimaryUsage":     usageKeyboard,
-	})
+	}
+	if kb.BuiltIn {
+		match["Built-In"] = 1
+	} else {
+		match["VendorID"] = kb.VendorID
+		match["ProductID"] = kb.ProductID
+	}
+	matching, err := json.Marshal(match)
 	if err != nil {
 		return nil, err
 	}
