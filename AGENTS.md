@@ -4,7 +4,7 @@
 
 ## 작업 방식
 
-- 간단하지 않은 작업은 `.claude/skills/rigor-mode/SKILL.md`를 읽고 그 절차를 따른다.
+- 간단하지 않은 작업은 `.agents/skills/rigor-mode/SKILL.md`를 읽고 그 절차를 따른다.
 - 커밋 전에 `mise run quick`을 통과시킨다.
 - 도구는 mise로 설치한다.
 - macOS API는 purego로 부른다.
